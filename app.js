@@ -1,0 +1,506 @@
+const STORAGE_KEY = "buddha-prayer-v1";
+const BEADS = 108;
+const SHOWN_BEADS = 18;
+
+const MANTRAS = [
+  { id: "amitabha", label: "아미타불", line: "나무아미타불" },
+  { id: "avalokitesvara", label: "관세음보살", line: "나무관세음보살" },
+  { id: "ksitigarbha", label: "지장보살", line: "나무지장보살" },
+  { id: "sakyamuni", label: "석가모니불", line: "나무석가모니불" },
+];
+
+const PRESETS = ["가족의 건강과 평안", "마음의 고요", "업장 소멸", "모든 생명의 안녕"];
+
+const VERSES = [
+  { text: "한 생각이 고요해지면, 세계도 한결 부드러워집니다.", source: "마음 살피기" },
+  { text: "향이 타듯, 집착도 재가 되어 흩어집니다.", source: "내려놓기" },
+  { text: "오늘 한 번 합장하는 마음이 곧 기도입니다.", source: "합장" },
+  { text: "남의 괴로움을 내 일처럼 여기는 자리가 자비입니다.", source: "자비" },
+  { text: "숨이 들어오고 나가는 사이, 부처님은 이미 함께 계십니다.", source: "호흡" },
+  { text: "잘잘못을 헤아리기보다, 지금 이 마음을 밝히십시오.", source: "정진" },
+  { text: "베푼 마음은 사라지지 않고, 향기처럼 남습니다.", source: "보시" },
+];
+
+const SUTRA = [
+  "관자재보살 행심반야바라밀다시 조견오온개공 도일체고액",
+  "사리자 색불이공 공불이색 색즉시공 공즉시색",
+  "수상행식 역부여시",
+  "사리자 시제법공상 불생불멸 불구부정 부증불감",
+  "시고 공중무색 무수상행식 무안이비설신의",
+  "무색성향미촉법 무안계 내지 무의식계",
+  "무무명 역무무명진 내지 무노사 역무노사진",
+  "무고집멸도 무지역무득",
+  "이무소득고 보리살타 의반야바라밀다고 심무가애",
+  "무가애고 무유공포 원리전도몽상 구경열반",
+  "삼세제불 의반야바라밀다고 득아눅다라삼막삼보리",
+  "고지반야바라밀다 시대신주 시대명주 시무상주 시무등등주",
+  "능제일체고 진실불허",
+  "고설반야바라밀다주 즉설주왈",
+  "아제아제 바라아제 바라승아제 모지 사바하",
+];
+
+const TITLES = {
+  sanctuary: "법당",
+  chant: "염불",
+  vow: "축원",
+  sit: "참선",
+};
+
+const view = document.querySelector("#view");
+const title = document.querySelector("#title");
+const greeting = document.querySelector("#greeting");
+const glow = document.querySelector("#glow");
+const dockButtons = [...document.querySelectorAll("[data-nav]")];
+
+const saved = loadSaved();
+const state = {
+  screen: "sanctuary",
+  offerings: { incense: false, candle: false, flower: false, ...saved.offerings },
+  mantraId: saved.mantraId ?? "amitabha",
+  count: saved.count ?? 0,
+  rounds: saved.rounds ?? 0,
+  vows: saved.vows ?? [],
+  draft: "",
+  minutes: saved.minutes ?? 10,
+  remaining: (saved.minutes ?? 10) * 60,
+  sitting: false,
+  breath: "들이쉬기",
+  showSutra: false,
+};
+
+let sitTimer = null;
+let breathTimer = null;
+let audioCtx = null;
+
+greeting.textContent = greetingFor(new Date());
+
+document.querySelector(".dock").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-nav]");
+  if (!button) return;
+  show(button.dataset.nav);
+});
+
+view.addEventListener("click", (event) => {
+  const target = event.target.closest("[data-action]");
+  if (!target) return;
+  const action = target.dataset.action;
+  if (action === "offer") toggleOffering(target.dataset.offer);
+  if (action === "mantra") selectMantra(target.dataset.mantra);
+  if (action === "bead") tapBead();
+  if (action === "moktak") playMoktak();
+  if (action === "bell") playBell();
+  if (action === "reset-count") resetCount();
+  if (action === "sutra") {
+    state.showSutra = !state.showSutra;
+    render();
+  }
+  if (action === "preset") state.draft = target.dataset.text;
+  if (action === "save-vow") saveVow();
+  if (action === "remove-vow") removeVow(target.dataset.id);
+  if (action === "minutes") setMinutes(Number(target.dataset.minutes));
+  if (action === "toggle-sit") toggleSit();
+  if (action === "preset" || action === "minutes") render();
+});
+
+view.addEventListener("input", (event) => {
+  if (event.target.id === "vow-draft") state.draft = event.target.value;
+});
+
+function show(screen) {
+  state.screen = screen;
+  render();
+}
+
+function render() {
+  title.textContent = TITLES[state.screen];
+  dockButtons.forEach((button) => {
+    button.classList.toggle("is-active", button.dataset.nav === state.screen);
+  });
+  const offeringCount = Object.values(state.offerings).filter(Boolean).length;
+  glow.classList.toggle("is-bright", offeringCount > 0 || state.sitting);
+  view.innerHTML = views[state.screen]();
+}
+
+const views = {
+  sanctuary() {
+    const verse = VERSES[dayIndex() % VERSES.length];
+    return `
+      <section class="altar">
+        ${buddhaSvg()}
+        <div class="offerings">
+          ${offeringButton("incense", "향", `<div class="incense"><div class="smoke"></div></div>`, "향을 사릅니다")}
+          ${offeringButton("candle", "등", `<div class="candle"><div class="flame"></div></div>`, "등을 밝힙니다")}
+          ${offeringButton("flower", "꽃", `<div class="flower"><div class="lotus-mini">❀</div></div>`, "꽃을 올립니다")}
+        </div>
+      </section>
+      <article class="verse">
+        <p>${verse.text}</p>
+        <span>${verse.source}</span>
+      </article>
+    `;
+  },
+  chant() {
+    const mantra = currentMantra();
+    const beads = Array.from({ length: SHOWN_BEADS }, (_, index) => {
+      const lit = index < Math.round((state.count / BEADS) * SHOWN_BEADS);
+      const angle = (index / SHOWN_BEADS) * Math.PI * 2 - Math.PI / 2;
+      const x = Math.cos(angle) * 108;
+      const y = Math.sin(angle) * 108;
+      return `<i class="bead${lit ? " is-lit" : ""}" style="transform: translate(${x}px, ${y}px)"></i>`;
+    }).join("");
+    return `
+      <section class="panel">
+        <div class="mantras">
+          ${MANTRAS.map(
+            (item) =>
+              `<button type="button" class="chip${item.id === state.mantraId ? " is-on" : ""}" data-action="mantra" data-mantra="${item.id}">${item.label}</button>`,
+          ).join("")}
+        </div>
+        <div class="mala-wrap">
+          <button type="button" class="mala" data-action="bead" aria-label="${mantra.line} 한 번 염불">
+            ${beads}
+            <span class="mala-core">
+              <strong>${state.count}</strong>
+              <em>/ ${BEADS}</em>
+            </span>
+          </button>
+        </div>
+        <p class="mantra-line">${mantra.line}</p>
+        <p class="rounds">염주 ${state.rounds} 바퀴</p>
+        <div class="actions">
+          <button type="button" class="ghost" data-action="moktak">목탁</button>
+          <button type="button" class="ghost" data-action="bell">종</button>
+          <button type="button" class="ghost" data-action="reset-count">처음부터</button>
+        </div>
+        <div class="actions">
+          <button type="button" class="ghost" data-action="sutra">${state.showSutra ? "독경 접기" : "반야심경"}</button>
+        </div>
+        ${
+          state.showSutra
+            ? `<article class="sutra"><h2>마하반야바라밀다심경</h2>${SUTRA.map((line) => `<p>${line}</p>`).join("")}</article>`
+            : ""
+        }
+      </section>
+    `;
+  },
+  vow() {
+    const items = state.vows
+      .map(
+        (vow) => `
+          <li>
+            <div>
+              <p>${escapeHtml(vow.text)}</p>
+              <time>${formatWhen(vow.createdAt)}</time>
+            </div>
+            <button type="button" class="icon-btn" data-action="remove-vow" data-id="${vow.id}">지움</button>
+          </li>`,
+      )
+      .join("");
+    return `
+      <section class="panel">
+        <p class="hint">두 손 모아, 올리고 싶은 마음을 적습니다.</p>
+        <div class="presets">
+          ${PRESETS.map((text) => `<button type="button" class="chip" data-action="preset" data-text="${text}">${text}</button>`).join("")}
+        </div>
+        <textarea id="vow-draft" class="field" maxlength="280" placeholder="부처님께 올리는 마음">${escapeHtml(state.draft)}</textarea>
+        <div class="actions">
+          <button type="button" class="solid" data-action="save-vow">합장하고 올리기</button>
+        </div>
+        ${
+          state.vows.length
+            ? `<ul class="vow-list">${items}</ul>`
+            : `<p class="empty">아직 올린 축원이 없습니다.<br />짧은 한 줄이어도 좋습니다.</p>`
+        }
+      </section>
+    `;
+  },
+  sit() {
+    return `
+      <section class="panel">
+        <div class="minutes">
+          ${[5, 10, 20, 30]
+            .map(
+              (minutes) =>
+                `<button type="button" class="minute${minutes === state.minutes ? " is-on" : ""}" data-action="minutes" data-minutes="${minutes}" ${state.sitting ? "disabled" : ""}>${minutes}분</button>`,
+            )
+            .join("")}
+        </div>
+        <p class="timer">${formatClock(state.remaining)}</p>
+        <div class="breath${state.breath === "들이쉬기" ? " is-in" : ""}" id="breath">${state.sitting ? state.breath : "숨"}</div>
+        <p class="hint">${state.sitting ? "숨에만 마음을 둡니다." : "등을 세우고, 눈은 살짝 내려 둡니다."}</p>
+        <div class="actions">
+          <button type="button" class="solid" data-action="toggle-sit">${state.sitting ? "마치기" : "참선 시작"}</button>
+          <button type="button" class="ghost" data-action="bell">종</button>
+        </div>
+      </section>
+    `;
+  },
+};
+
+render();
+
+function offeringButton(id, label, art, hint) {
+  const on = state.offerings[id];
+  return `
+    <button type="button" class="offer${on ? " is-on" : ""}" data-action="offer" data-offer="${id}" aria-pressed="${on}">
+      ${art}
+      ${label}
+      <small>${on ? "올렸습니다" : hint}</small>
+    </button>
+  `;
+}
+
+function buddhaSvg() {
+  return `
+    <svg class="buddha" viewBox="0 0 280 260" role="img" aria-label="연꽃 위의 부처">
+      <circle class="halo" cx="140" cy="74" r="58" fill="none" stroke="#e7c98a" stroke-opacity="0.28"/>
+      <circle cx="140" cy="74" r="46" fill="none" stroke="#e7c98a" stroke-opacity="0.14"/>
+      <ellipse cx="140" cy="46" rx="11" ry="8" fill="none" stroke="#e7c98a" stroke-width="1.3"/>
+      <circle cx="140" cy="72" r="26" fill="none" stroke="#f3e6cf" stroke-width="1.4"/>
+      <path d="M116 74c2 8 6 12 10 12M164 74c-2 8-6 12-10 12" fill="none" stroke="#e7c98a" stroke-width="1.2"/>
+      <path d="M128 68h8M144 68h8" stroke="#f3e6cf" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M136 80c2 3 6 3 8 0" fill="none" stroke="#e7c98a" stroke-width="1.1" stroke-linecap="round"/>
+      <path d="M112 96c8 10 48 10 56 0" fill="none" stroke="#f3e6cf" stroke-width="1.2"/>
+      <path d="M132 98v16M148 98v16" stroke="#e7c98a" stroke-opacity="0.7"/>
+      <path d="M86 132c16-22 92-22 108 0 10 34-8 62-54 68-46-6-64-34-54-68z" fill="none" stroke="#f3e6cf" stroke-width="1.4"/>
+      <path d="M108 150c10 16 54 16 64 0" fill="none" stroke="#e7c98a" stroke-width="1.2"/>
+      <ellipse cx="140" cy="168" rx="16" ry="8" fill="none" stroke="#e7c98a"/>
+      <path d="M78 196c18 18 106 18 124 0" fill="none" stroke="#f3e6cf" stroke-width="1.3"/>
+      <path d="M62 214c8 14 22 18 34 8M218 214c-8 14-22 18-34 8" fill="none" stroke="#e7c98a" stroke-width="1.2"/>
+      <path d="M48 232c22-20 52-24 92-24s70 4 92 24" fill="none" stroke="#e7c98a"/>
+      <path d="M70 240c18-12 40-14 70-14s52 2 70 14" fill="none" stroke="#a68445"/>
+      <path d="M96 246c14-8 28-8 44-8s30 0 44 8" fill="none" stroke="#f3e6cf" stroke-opacity="0.8"/>
+    </svg>
+  `;
+}
+
+function toggleOffering(id) {
+  state.offerings = { ...state.offerings, [id]: !state.offerings[id] };
+  if (state.offerings[id] && id !== "flower") playBell(0.25);
+  persist();
+  render();
+}
+
+function selectMantra(id) {
+  state.mantraId = id;
+  persist();
+  render();
+}
+
+function tapBead() {
+  playMoktak(0.55);
+  navigator.vibrate?.(12);
+  state.count += 1;
+  if (state.count >= BEADS) {
+    state.count = 0;
+    state.rounds += 1;
+    playBell();
+    toast("염주 한 바퀴를 마쳤습니다");
+  }
+  persist();
+  render();
+}
+
+function resetCount() {
+  state.count = 0;
+  persist();
+  render();
+}
+
+function saveVow() {
+  const text = state.draft.trim();
+  if (!text) {
+    toast("마음을 한 줄 적어 주십시오");
+    return;
+  }
+  state.vows = [{ id: createId(), text, createdAt: new Date().toISOString() }, ...state.vows].slice(0, 30);
+  state.draft = "";
+  playBell(0.3);
+  persist();
+  toast("축원을 올렸습니다");
+  render();
+}
+
+function removeVow(id) {
+  state.vows = state.vows.filter((vow) => vow.id !== id);
+  persist();
+  render();
+}
+
+function setMinutes(minutes) {
+  if (state.sitting) return;
+  state.minutes = minutes;
+  state.remaining = minutes * 60;
+  persist();
+}
+
+function toggleSit() {
+  if (state.sitting) {
+    stopSit(false);
+    return;
+  }
+  state.sitting = true;
+  state.remaining = state.minutes * 60;
+  state.breath = "들이쉬기";
+  playBell(0.35);
+  sitTimer = setInterval(() => {
+    state.remaining -= 1;
+    if (state.remaining <= 0) {
+      state.remaining = 0;
+      stopSit(true);
+      return;
+    }
+    paintSit();
+  }, 1000);
+  breathTimer = setInterval(() => {
+    state.breath = state.breath === "들이쉬기" ? "내쉬기" : "들이쉬기";
+    paintSit();
+  }, 4000);
+  render();
+}
+
+function stopSit(finished) {
+  clearInterval(sitTimer);
+  clearInterval(breathTimer);
+  state.sitting = false;
+  state.breath = "들이쉬기";
+  if (finished) {
+    playBell();
+    toast("참선을 마쳤습니다");
+  }
+  state.remaining = state.minutes * 60;
+  render();
+}
+
+function paintSit() {
+  if (state.screen !== "sit") return;
+  const clock = view.querySelector(".timer");
+  const breath = view.querySelector("#breath");
+  if (clock) clock.textContent = formatClock(state.remaining);
+  if (breath) {
+    breath.textContent = state.breath;
+    breath.classList.toggle("is-in", state.breath === "들이쉬기");
+  }
+}
+
+function currentMantra() {
+  return MANTRAS.find((item) => item.id === state.mantraId) ?? MANTRAS[0];
+}
+
+function greetingFor(date) {
+  const hour = date.getHours();
+  if (hour < 5) return "깊은 밤";
+  if (hour < 7) return "새벽 예불";
+  if (hour < 11) return "아침 기도";
+  if (hour < 17) return "낮 기도";
+  if (hour < 21) return "저녁 예불";
+  return "밤 기도";
+}
+
+function dayIndex() {
+  const now = new Date();
+  return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+}
+
+function formatClock(totalSeconds) {
+  const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+  const seconds = String(totalSeconds % 60).padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function formatWhen(iso) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+function escapeHtml(value) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function loadSaved() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function persist() {
+  const { offerings, mantraId, count, rounds, vows, minutes } = state;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ offerings, mantraId, count, rounds, vows, minutes }));
+}
+
+function toast(message) {
+  document.querySelector(".toast")?.remove();
+  const node = document.createElement("p");
+  node.className = "toast";
+  node.textContent = message;
+  document.body.append(node);
+  setTimeout(() => node.remove(), 2200);
+}
+
+function createId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return `vow-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function context() {
+  audioCtx ??= new AudioContext();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+function playMoktak(volume = 0.7) {
+  const ctx = context();
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(210, now);
+  osc.frequency.exponentialRampToValueAtTime(70, now + 0.09);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.18);
+
+  const noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 0.05, ctx.sampleRate);
+  const data = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < data.length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+  const noise = ctx.createBufferSource();
+  const band = ctx.createBiquadFilter();
+  const noiseGain = ctx.createGain();
+  noise.buffer = noiseBuffer;
+  band.type = "bandpass";
+  band.frequency.value = 900;
+  noiseGain.gain.value = volume * 0.35;
+  noise.connect(band).connect(noiseGain).connect(ctx.destination);
+  noise.start(now);
+}
+
+function playBell(volume = 0.45) {
+  const ctx = context();
+  const now = ctx.currentTime;
+  [392, 588, 784].forEach((frequency, index) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = frequency;
+    const level = volume / (index + 1.4);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(level, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 2.7);
+  });
+}

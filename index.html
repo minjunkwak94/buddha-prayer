@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#120e0b" />
+    <title>기도 — 부처님께</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="stage">
+      <div class="glow" id="glow" aria-hidden="true"></div>
+      <header class="top">
+        <p class="eyebrow" id="greeting">기도</p>
+        <h1 id="title">법당</h1>
+      </header>
+      <main id="view" class="view"></main>
+      <nav class="dock" aria-label="기도 메뉴">
+        <button type="button" data-nav="sanctuary" class="is-active">
+          <span class="mark" aria-hidden="true">蓮</span>
+          법당
+        </button>
+        <button type="button" data-nav="chant">
+          <span class="mark" aria-hidden="true">佛</span>
+          염불
+        </button>
+        <button type="button" data-nav="vow">
+          <span class="mark" aria-hidden="true">願</span>
+          축원
+        </button>
+        <button type="button" data-nav="sit">
+          <span class="mark" aria-hidden="true">禪</span>
+          참선
+        </button>
+      </nav>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>
