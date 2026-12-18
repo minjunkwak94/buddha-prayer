@@ -21,6 +21,26 @@ const VERSES = [
   { text: "베푼 마음은 사라지지 않고, 향기처럼 남습니다.", source: "보시" },
 ];
 
+const TEMPOS = [
+  { ms: 0, label: "직접" },
+  { ms: 1400, label: "느리게" },
+  { ms: 900, label: "고르게" },
+  { ms: 550, label: "빠르게" },
+];
+
+const REFUGE = [
+  ["귀의불", "거룩한 부처님께 귀의합니다"],
+  ["귀의법", "거룩한 가르침에 귀의합니다"],
+  ["귀의승", "거룩한 스님들께 귀의합니다"],
+];
+
+const GREAT_VOWS = [
+  ["중생무변서원도", "중생을 다 건지오리다"],
+  ["번뇌무진서원단", "번뇌를 다 끊으리다"],
+  ["법문무량서원학", "법문을 다 배우리다"],
+  ["불도무상서원성", "불도를 이루리다"],
+];
+
 const SUTRA = [
   "관자재보살 행심반야바라밀다시 조견오온개공 도일체고액",
   "사리자 색불이공 공불이색 색즉시공 공즉시색",
@@ -44,6 +64,7 @@ const TITLES = {
   chant: "염불",
   vow: "축원",
   sit: "참선",
+  practice: "정진",
 };
 
 const view = document.querySelector("#view");
@@ -65,11 +86,22 @@ const state = {
   remaining: (saved.minutes ?? 10) * 60,
   sitting: false,
   breath: "들이쉬기",
-  showSutra: false,
+  guide: false,
+  sutraLine: 0,
+  reading: false,
+  bows: saved.bows ?? 0,
+  bowRounds: saved.bowRounds ?? 0,
+  justBowed: false,
+  days: saved.days ?? {},
+  sound: saved.sound !== false,
+  tempo: 0,
+  midBell: saved.midBell !== false,
 };
 
 let sitTimer = null;
 let breathTimer = null;
+let tempoTimer = null;
+let readTimer = null;
 let audioCtx = null;
 
 greeting.textContent = greetingFor(new Date());
@@ -83,23 +115,7 @@ document.querySelector(".dock").addEventListener("click", (event) => {
 view.addEventListener("click", (event) => {
   const target = event.target.closest("[data-action]");
   if (!target) return;
-  const action = target.dataset.action;
-  if (action === "offer") toggleOffering(target.dataset.offer);
-  if (action === "mantra") selectMantra(target.dataset.mantra);
-  if (action === "bead") tapBead();
-  if (action === "moktak") playMoktak();
-  if (action === "bell") playBell();
-  if (action === "reset-count") resetCount();
-  if (action === "sutra") {
-    state.showSutra = !state.showSutra;
-    render();
-  }
-  if (action === "preset") state.draft = target.dataset.text;
-  if (action === "save-vow") saveVow();
-  if (action === "remove-vow") removeVow(target.dataset.id);
-  if (action === "minutes") setMinutes(Number(target.dataset.minutes));
-  if (action === "toggle-sit") toggleSit();
-  if (action === "preset" || action === "minutes") render();
+  runAction(target.dataset.action, target);
 });
 
 view.addEventListener("input", (event) => {
@@ -107,6 +123,10 @@ view.addEventListener("input", (event) => {
 });
 
 function show(screen) {
+  if (screen !== "chant") {
+    stopTempo();
+    stopReading();
+  }
   state.screen = screen;
   render();
 }
@@ -137,6 +157,7 @@ const views = {
         <p>${verse.text}</p>
         <span>${verse.source}</span>
       </article>
+      ${todayLine()}
     `;
   },
   chant() {
@@ -167,19 +188,21 @@ const views = {
         </div>
         <p class="mantra-line">${mantra.line}</p>
         <p class="rounds">염주 ${state.rounds} 바퀴</p>
+        <div class="mantras">
+          ${TEMPOS.map(
+            (tempo) =>
+              `<button type="button" class="chip${tempo.ms === state.tempo ? " is-on" : ""}" data-action="tempo" data-tempo="${tempo.ms}">${tempo.label}</button>`,
+          ).join("")}
+        </div>
         <div class="actions">
           <button type="button" class="ghost" data-action="moktak">목탁</button>
           <button type="button" class="ghost" data-action="bell">종</button>
           <button type="button" class="ghost" data-action="reset-count">처음부터</button>
         </div>
         <div class="actions">
-          <button type="button" class="ghost" data-action="sutra">${state.showSutra ? "독경 접기" : "반야심경"}</button>
+          <button type="button" class="ghost" data-action="guide">${state.guide ? "독경 접기" : "따라 읽기"}</button>
         </div>
-        ${
-          state.showSutra
-            ? `<article class="sutra"><h2>마하반야바라밀다심경</h2>${SUTRA.map((line) => `<p>${line}</p>`).join("")}</article>`
-            : ""
-        }
+        ${reader()}
       </section>
     `;
   },
@@ -231,6 +254,46 @@ const views = {
         <div class="actions">
           <button type="button" class="solid" data-action="toggle-sit">${state.sitting ? "마치기" : "참선 시작"}</button>
           <button type="button" class="ghost" data-action="bell">종</button>
+          <button type="button" class="ghost" data-action="mid-bell" aria-pressed="${state.midBell}">${state.midBell ? "중간 종 켜짐" : "중간 종 꺼짐"}</button>
+        </div>
+      </section>
+    `;
+  },
+  practice() {
+    const days = recentDays();
+    const log = dayLog();
+    return `
+      <section class="panel">
+        <p class="hint">이어진 정진 ${streakCount()}일</p>
+        ${todayStats()}
+        <p class="section-label">보름</p>
+        <div class="days days-head">${["일", "월", "화", "수", "목", "금", "토"].map((name) => `<span>${name}</span>`).join("")}</div>
+        <div class="days">
+          ${days
+            .map((day) =>
+              day
+                ? `<span class="day${day.on ? " is-on" : ""}${day.today ? " is-today" : ""}">${day.label}</span>`
+                : `<span class="day is-empty"></span>`,
+            )
+            .join("")}
+        </div>
+        <p class="section-label">108배</p>
+        <button type="button" class="bow-ring${state.justBowed ? " is-bowing" : ""}" data-action="bow" aria-label="절 한 배">
+          <strong>${state.bows}</strong>
+          <em>/ ${BEADS}</em>
+        </button>
+        <p class="rounds">절 ${state.bowRounds} 바퀴${log.bows ? ` · 오늘 ${log.bows}배` : ""}</p>
+        <p class="section-label">삼귀의</p>
+        <ul class="liturgy">
+          ${REFUGE.map(([title, line]) => `<li><b>${title}</b><span>${line}</span></li>`).join("")}
+        </ul>
+        <p class="section-label">사홍서원</p>
+        <ul class="liturgy">
+          ${GREAT_VOWS.map(([title, line]) => `<li><b>${title}</b><span>${line}</span></li>`).join("")}
+        </ul>
+        <div class="actions">
+          <button type="button" class="ghost" data-action="sound">${state.sound ? "소리 켜짐" : "소리 꺼짐"}</button>
+          <button type="button" class="ghost" data-action="reset-bows">절 처음부터</button>
         </div>
       </section>
     `;
@@ -238,6 +301,68 @@ const views = {
 };
 
 render();
+
+function runAction(action, target) {
+  const commands = {
+    offer: () => toggleOffering(target.dataset.offer),
+    mantra: () => selectMantra(target.dataset.mantra),
+    bead: () => tapBead(),
+    moktak: () => playMoktak(),
+    bell: () => playBell(),
+    "reset-count": () => resetCount(),
+    guide: () => toggleGuide(),
+    "sutra-prev": () => moveSutra(-1),
+    "sutra-next": () => moveSutra(1),
+    "read-auto": () => toggleReading(),
+    tempo: () => setTempo(Number(target.dataset.tempo)),
+    preset: () => {
+      state.draft = target.dataset.text;
+      render();
+    },
+    "save-vow": () => saveVow(),
+    "remove-vow": () => removeVow(target.dataset.id),
+    minutes: () => setMinutes(Number(target.dataset.minutes)),
+    "toggle-sit": () => toggleSit(),
+    "mid-bell": () => toggleMidBell(),
+    bow: () => tapBow(),
+    "reset-bows": () => resetBows(),
+    sound: () => toggleSound(),
+  };
+  commands[action]?.();
+}
+
+function reader() {
+  if (!state.guide) return "";
+  const atEnd = state.sutraLine >= SUTRA.length - 1;
+  return `
+    <article class="reader">
+      <p class="rounds">반야심경 ${state.sutraLine + 1} / ${SUTRA.length}</p>
+      <p class="reader-line" id="reader-line">${SUTRA[state.sutraLine]}</p>
+      <div class="actions">
+        <button type="button" class="ghost" data-action="sutra-prev">이전</button>
+        <button type="button" class="ghost" data-action="sutra-next">${atEnd ? "마치기" : "다음"}</button>
+        <button type="button" class="ghost" data-action="read-auto">${state.reading ? "읽는 중" : "들려 주기"}</button>
+      </div>
+    </article>
+  `;
+}
+
+function todayLine() {
+  const log = dayLog();
+  if (!practiced(log)) return `<p class="hint">오늘의 정진은 염불, 절, 참선, 독경에서 쌓입니다.</p>`;
+  return `<p class="hint">오늘 염불 ${log.beads} · 절 ${log.bows} · 참선 ${formatSpan(log.sit)} · 독경 ${log.reads}</p>`;
+}
+
+function todayStats() {
+  const log = dayLog();
+  const cells = [
+    ["염불", String(log.beads)],
+    ["절", String(log.bows)],
+    ["참선", formatSpan(log.sit)],
+    ["독경", String(log.reads)],
+  ];
+  return `<div class="today">${cells.map(([label, value]) => `<span>${label}<strong>${value}</strong></span>`).join("")}</div>`;
+}
 
 function offeringButton(id, label, art, hint) {
   const on = state.offerings[id];
@@ -291,14 +416,125 @@ function tapBead() {
   playMoktak(0.55);
   navigator.vibrate?.(12);
   state.count += 1;
+  addPractice({ beads: 1 });
   if (state.count >= BEADS) {
     state.count = 0;
     state.rounds += 1;
     playBell();
-    toast("염주 한 바퀴를 마쳤습니다");
+    toast("염주 한 바퀴를 회향합니다");
   }
   persist();
   render();
+}
+
+function tapBow() {
+  playMoktak(0.4);
+  navigator.vibrate?.(18);
+  state.bows += 1;
+  state.justBowed = true;
+  addPractice({ bows: 1 });
+  if (state.bows >= BEADS) {
+    state.bows = 0;
+    state.bowRounds += 1;
+    playBell();
+    toast("108배를 회향합니다");
+  }
+  persist();
+  render();
+  state.justBowed = false;
+}
+
+function resetBows() {
+  state.bows = 0;
+  persist();
+  render();
+}
+
+function toggleSound() {
+  state.sound = !state.sound;
+  persist();
+  render();
+}
+
+function toggleMidBell() {
+  state.midBell = !state.midBell;
+  persist();
+  render();
+}
+
+function toggleGuide() {
+  state.guide = !state.guide;
+  if (!state.guide) stopReading();
+  render();
+}
+
+function moveSutra(step) {
+  const next = state.sutraLine + step;
+  if (next >= SUTRA.length) {
+    finishSutra();
+    return;
+  }
+  state.sutraLine = Math.max(0, next);
+  if (step > 0) playMoktak(0.28);
+  paintReader();
+}
+
+function finishSutra() {
+  stopReading();
+  state.sutraLine = 0;
+  addPractice({ reads: 1 });
+  playBell(0.3);
+  persist();
+  toast("독경을 마쳤습니다");
+  render();
+}
+
+function toggleReading() {
+  if (state.reading) {
+    stopReading();
+    render();
+    return;
+  }
+  stopTempo();
+  state.guide = true;
+  state.reading = true;
+  readTimer = setInterval(() => moveSutra(1), 4500);
+  render();
+}
+
+function stopReading() {
+  clearInterval(readTimer);
+  readTimer = null;
+  state.reading = false;
+}
+
+function setTempo(ms) {
+  stopTempo();
+  if (ms > 0) {
+    stopReading();
+    state.tempo = ms;
+    tempoTimer = setInterval(() => tapBead(), ms);
+  }
+  render();
+}
+
+function stopTempo() {
+  clearInterval(tempoTimer);
+  tempoTimer = null;
+  state.tempo = 0;
+}
+
+function paintReader() {
+  const line = view.querySelector("#reader-line");
+  const progress = view.querySelector(".reader .rounds");
+  const next = view.querySelector("[data-action='sutra-next']");
+  if (!line || state.screen !== "chant") {
+    render();
+    return;
+  }
+  line.textContent = SUTRA[state.sutraLine];
+  if (progress) progress.textContent = `반야심경 ${state.sutraLine + 1} / ${SUTRA.length}`;
+  if (next) next.textContent = state.sutraLine >= SUTRA.length - 1 ? "마치기" : "다음";
 }
 
 function resetCount() {
@@ -332,6 +568,7 @@ function setMinutes(minutes) {
   state.minutes = minutes;
   state.remaining = minutes * 60;
   persist();
+  render();
 }
 
 function toggleSit() {
@@ -345,6 +582,8 @@ function toggleSit() {
   playBell(0.35);
   sitTimer = setInterval(() => {
     state.remaining -= 1;
+    const half = Math.floor((state.minutes * 60) / 2);
+    if (state.midBell && state.remaining === half) playBell(0.22);
     if (state.remaining <= 0) {
       state.remaining = 0;
       stopSit(true);
@@ -362,13 +601,16 @@ function toggleSit() {
 function stopSit(finished) {
   clearInterval(sitTimer);
   clearInterval(breathTimer);
+  const elapsed = finished ? state.minutes * 60 : state.minutes * 60 - state.remaining;
+  if (elapsed > 0) addPractice({ sit: elapsed });
   state.sitting = false;
   state.breath = "들이쉬기";
   if (finished) {
     playBell();
-    toast("참선을 마쳤습니다");
+    toast("참선을 회향합니다");
   }
   state.remaining = state.minutes * 60;
+  persist();
   render();
 }
 
@@ -433,9 +675,82 @@ function loadSaved() {
   }
 }
 
+function todayKey(date = new Date()) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function emptyLog() {
+  return { beads: 0, bows: 0, sit: 0, reads: 0 };
+}
+
+function dayLog(key = todayKey()) {
+  return { ...emptyLog(), ...state.days[key] };
+}
+
+function addPractice(partial) {
+  const key = todayKey();
+  const current = dayLog(key);
+  state.days = {
+    ...state.days,
+    [key]: {
+      beads: current.beads + (partial.beads ?? 0),
+      bows: current.bows + (partial.bows ?? 0),
+      sit: current.sit + (partial.sit ?? 0),
+      reads: current.reads + (partial.reads ?? 0),
+    },
+  };
+}
+
+function practiced(log) {
+  if (!log) return false;
+  return log.beads + log.bows + log.sit + (log.reads ?? 0) > 0;
+}
+
+function streakCount() {
+  let count = 0;
+  const cursor = new Date();
+  if (!practiced(state.days[todayKey(cursor)])) cursor.setDate(cursor.getDate() - 1);
+  while (practiced(state.days[todayKey(cursor)])) {
+    count += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return count;
+}
+
+function recentDays(length = 14) {
+  const dates = Array.from({ length }, (_, index) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (length - 1 - index));
+    const key = todayKey(date);
+    return { key, label: date.getDate(), on: practiced(state.days[key]), today: key === todayKey() };
+  });
+  const leading = new Date(`${dates[0].key}T00:00:00`).getDay();
+  return [...Array.from({ length: leading }, () => null), ...dates];
+}
+
+function pruneDays(days) {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 90);
+  const min = todayKey(cutoff);
+  return Object.fromEntries(Object.entries(days).filter(([key]) => key >= min));
+}
+
+function formatSpan(seconds) {
+  const total = seconds ?? 0;
+  if (total < 60) return `${total}초`;
+  return `${Math.round(total / 60)}분`;
+}
+
 function persist() {
-  const { offerings, mantraId, count, rounds, vows, minutes } = state;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ offerings, mantraId, count, rounds, vows, minutes }));
+  const { offerings, mantraId, count, rounds, vows, minutes, bows, bowRounds, sound, midBell } = state;
+  const days = pruneDays(state.days);
+  state.days = days;
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify({ offerings, mantraId, count, rounds, vows, minutes, bows, bowRounds, days, sound, midBell }),
+  );
 }
 
 function toast(message) {
@@ -459,6 +774,7 @@ function context() {
 }
 
 function playMoktak(volume = 0.7) {
+  if (!state.sound) return;
   const ctx = context();
   const now = ctx.currentTime;
   const osc = ctx.createOscillator();
@@ -488,6 +804,7 @@ function playMoktak(volume = 0.7) {
 }
 
 function playBell(volume = 0.45) {
+  if (!state.sound) return;
   const ctx = context();
   const now = ctx.currentTime;
   [392, 588, 784].forEach((frequency, index) => {
