@@ -41,6 +41,22 @@ const GREAT_VOWS = [
   ["불도무상서원성", "불도를 이루리다"],
 ];
 
+const PITCH = { C: 261.63, D: 293.66, E: 329.63, G: 392, A: 440, c: 523.25 };
+
+const CHANTS = {
+  refuge: [
+    ["거룩한 부처님께 귀의합니다", "G A G . E G A G . D E G A D~"],
+    ["거룩한 가르침에 귀의합니다", "G A G . D E G E . D C D E C~"],
+    ["거룩한 스님들께 귀의합니다", "E G A . D E G D . C D E D C~"],
+  ],
+  vows: [
+    ["중생무변서원도 중생을 다 건지오리다", "G A G E D E D . E G A . G . E D C D E~"],
+    ["번뇌무진서원단 번뇌를 다 끊으리다", "A G E D E G A . G A E . D . C D E D~"],
+    ["법문무량서원학 법문을 다 배우리다", "G A G E D C D . E G A . G . D C D E~"],
+    ["불도무상서원성 불도를 이루리다", "G E D C D E C . E D C . D E C D~"],
+  ],
+};
+
 const SUTRA = [
   "관자재보살 행심반야바라밀다시 조견오온개공 도일체고액",
   "사리자 색불이공 공불이색 색즉시공 공즉시색",
@@ -65,6 +81,7 @@ const TITLES = {
   vow: "축원",
   sit: "참선",
   practice: "정진",
+  bath: "목욕",
 };
 
 const view = document.querySelector("#view");
@@ -96,6 +113,13 @@ const state = {
   sound: saved.sound !== false,
   tempo: 0,
   midBell: saved.midBell !== false,
+  dirt: 68,
+  wet: false,
+  soapy: false,
+  pouring: false,
+  sparkling: false,
+  chantSong: null,
+  chantLine: -1,
 };
 
 let sitTimer = null;
@@ -103,6 +127,8 @@ let breathTimer = null;
 let tempoTimer = null;
 let readTimer = null;
 let audioCtx = null;
+let chantTimers = [];
+let chantNodes = [];
 
 greeting.textContent = greetingFor(new Date());
 
@@ -127,6 +153,8 @@ function show(screen) {
     stopTempo();
     stopReading();
   }
+  const chantHome = { refuge: "practice", vows: "practice", sutra: "chant" };
+  if (chantHome[state.chantSong] && chantHome[state.chantSong] !== screen) stopChant();
   state.screen = screen;
   render();
 }
@@ -201,6 +229,7 @@ const views = {
         </div>
         <div class="actions">
           <button type="button" class="ghost" data-action="guide">${state.guide ? "독경 접기" : "따라 읽기"}</button>
+          <button type="button" class="ghost" data-action="sing" data-song="sutra">${state.chantSong === "sutra" ? "멈추기" : "반야심경 노래"}</button>
         </div>
         ${reader()}
       </section>
@@ -283,18 +312,43 @@ const views = {
           <em>/ ${BEADS}</em>
         </button>
         <p class="rounds">절 ${state.bowRounds} 바퀴${log.bows ? ` · 오늘 ${log.bows}배` : ""}</p>
-        <p class="section-label">삼귀의</p>
-        <ul class="liturgy">
-          ${REFUGE.map(([title, line]) => `<li><b>${title}</b><span>${line}</span></li>`).join("")}
-        </ul>
-        <p class="section-label">사홍서원</p>
-        <ul class="liturgy">
-          ${GREAT_VOWS.map(([title, line]) => `<li><b>${title}</b><span>${line}</span></li>`).join("")}
-        </ul>
+        ${liturgyBlock("refuge", "삼귀의", REFUGE)}
+        ${liturgyBlock("vows", "사홍서원", GREAT_VOWS)}
         <div class="actions">
           <button type="button" class="ghost" data-action="sound">${state.sound ? "소리 켜짐" : "소리 꺼짐"}</button>
           <button type="button" class="ghost" data-action="reset-bows">절 처음부터</button>
         </div>
+      </section>
+    `;
+  },
+  bath() {
+    const sceneClass = [
+      "bath-scene",
+      state.wet ? "is-wet" : "",
+      state.soapy ? "is-soapy" : "",
+      state.pouring ? "is-pouring" : "",
+      state.sparkling ? "is-clean" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return `
+      <section class="panel">
+        <p class="hint">${bathHint()}</p>
+        <button type="button" class="${sceneClass}" data-action="scrub" aria-label="동자승을 살살 닦기">
+          ${noviceSvg()}
+        </button>
+        <p class="rounds">남은 때 ${state.dirt} · 오늘 ${dayLog().baths}번</p>
+        <div class="actions">
+          <button type="button" class="ghost${state.wet ? " is-on" : ""}" data-action="pour">물</button>
+          <button type="button" class="ghost${state.soapy ? " is-on" : ""}" data-action="soap">비누</button>
+          <button type="button" class="ghost" data-action="scrub">닦기</button>
+          <button type="button" class="ghost" data-action="towel">수건</button>
+        </div>
+        ${
+          state.sparkling
+            ? `<div class="actions"><button type="button" class="solid" data-action="bath-again">다시 씻기기</button></div>`
+            : ""
+        }
       </section>
     `;
   },
@@ -327,6 +381,12 @@ function runAction(action, target) {
     bow: () => tapBow(),
     "reset-bows": () => resetBows(),
     sound: () => toggleSound(),
+    pour: () => pourWater(),
+    soap: () => addSoap(),
+    scrub: () => scrubNovice(),
+    towel: () => towelNovice(),
+    "bath-again": () => bathAgain(),
+    sing: () => playChant(target.dataset.song),
   };
   commands[action]?.();
 }
@@ -349,8 +409,15 @@ function reader() {
 
 function todayLine() {
   const log = dayLog();
-  if (!practiced(log)) return `<p class="hint">오늘의 정진은 염불, 절, 참선, 독경에서 쌓입니다.</p>`;
-  return `<p class="hint">오늘 염불 ${log.beads} · 절 ${log.bows} · 참선 ${formatSpan(log.sit)} · 독경 ${log.reads}</p>`;
+  const parts = [
+    log.beads ? `염불 ${log.beads}` : "",
+    log.bows ? `절 ${log.bows}` : "",
+    log.sit ? `참선 ${formatSpan(log.sit)}` : "",
+    log.reads ? `독경 ${log.reads}` : "",
+    log.baths ? `목욕 ${log.baths}` : "",
+  ].filter(Boolean);
+  if (!parts.length) return `<p class="hint">오늘의 정진은 염불, 절, 참선, 독경에서 쌓입니다.</p>`;
+  return `<p class="hint">오늘 ${parts.join(" · ")}</p>`;
 }
 
 function todayStats() {
@@ -452,8 +519,278 @@ function resetBows() {
 
 function toggleSound() {
   state.sound = !state.sound;
+  if (!state.sound) stopChant();
   persist();
   render();
+}
+
+function liturgyBlock(songId, title, rows) {
+  const playing = state.chantSong === songId;
+  return `
+    <p class="section-label">${title}</p>
+    <ul class="liturgy" data-song="${songId}">
+      ${rows
+        .map(
+          ([name, line], index) =>
+            `<li class="${playing && state.chantLine === index ? "is-singing" : ""}"><b>${name}</b><span>${line}</span></li>`,
+        )
+        .join("")}
+    </ul>
+    <div class="actions">
+      <button type="button" class="ghost" data-action="sing" data-song="${songId}">${playing ? "멈추기" : `${title} 노래`}</button>
+    </div>
+  `;
+}
+
+function phrase(spec) {
+  return spec.split(/\s+/).map((token) => {
+    if (token === ".") return [0, 0.42];
+    const held = token.endsWith("~");
+    const name = held ? token.slice(0, -1) : token;
+    return [PITCH[name], held ? 1.55 : 0.78];
+  });
+}
+
+function chantNotes(text) {
+  const pattern = ["G", "A", "G", "E", "D", "E", "G", "D"];
+  const groups = text.split(/\s+/).filter(Boolean);
+  const notes = [];
+  groups.forEach((group, groupIndex) => {
+    [...group].forEach((_, index) => {
+      const pitch = PITCH[pattern[(groupIndex + index) % pattern.length]];
+      const last = index === group.length - 1;
+      notes.push([pitch, last ? 0.92 : 0.44]);
+    });
+    if (groupIndex < groups.length - 1) notes.push([0, 0.24]);
+  });
+  return notes;
+}
+
+function chantLines(songId) {
+  if (songId === "sutra") return SUTRA.map((line) => [line, chantNotes(line)]);
+  return (CHANTS[songId] ?? []).map(([lyric, spec]) => [lyric, phrase(spec)]);
+}
+
+function playChant(songId) {
+  if (!state.sound) {
+    toast("소리를 켜 주세요");
+    return;
+  }
+  if (state.chantSong === songId) {
+    stopChant();
+    render();
+    return;
+  }
+  stopChant();
+  const lines = chantLines(songId);
+  if (!lines.length) return;
+  if (songId === "sutra") {
+    stopTempo();
+    stopReading();
+    state.guide = true;
+    state.sutraLine = 0;
+  }
+  state.chantSong = songId;
+  state.chantLine = 0;
+  const ctx = context();
+  let at = ctx.currentTime + 0.08;
+  lines.forEach(([lyric, notes], lineIndex) => {
+    const sung = notes.filter(([freq]) => freq > 0).length;
+    if (sung !== [...lyric.replaceAll(" ", "")].length) return;
+    const lineStart = at;
+    chantTimers.push(
+      setTimeout(() => {
+        state.chantLine = lineIndex;
+        if (songId === "sutra") state.sutraLine = lineIndex;
+        paintChant();
+      }, Math.max(0, (lineStart - ctx.currentTime) * 1000)),
+    );
+    notes.forEach(([freq, beats]) => {
+      if (freq) singNote(ctx, freq, at, beats);
+      at += beats;
+    });
+    at += songId === "sutra" ? 0.35 : 0.55;
+  });
+  chantTimers.push(
+    setTimeout(() => {
+      const finished = songId;
+      stopChant();
+      if (finished === "sutra") {
+        addPractice({ reads: 1 });
+        persist();
+        toast("독경을 마쳤습니다");
+      }
+      if (state.screen === "practice" || state.screen === "chant") render();
+    }, Math.max(0, (at - ctx.currentTime) * 1000)),
+  );
+  render();
+}
+
+function stopChant() {
+  chantTimers.forEach((id) => clearTimeout(id));
+  chantTimers = [];
+  chantNodes.forEach((node) => {
+    try {
+      node.stop();
+    } catch {
+      /* 이미 끝난 소리 */
+    }
+  });
+  chantNodes = [];
+  state.chantSong = null;
+  state.chantLine = -1;
+}
+
+function paintChant() {
+  document.querySelectorAll(".liturgy").forEach((list) => {
+    const song = list.dataset.song;
+    [...list.children].forEach((item, index) => {
+      item.classList.toggle("is-singing", state.chantSong === song && state.chantLine === index);
+    });
+  });
+  document.querySelectorAll("[data-action='sing']").forEach((button) => {
+    const playing = state.chantSong === button.dataset.song;
+    const titles = { refuge: "삼귀의", vows: "사홍서원", sutra: "반야심경" };
+    const title = titles[button.dataset.song] ?? "노래";
+    button.textContent = playing ? "멈추기" : `${title} 노래`;
+  });
+  if (state.chantSong === "sutra") {
+    const line = document.querySelector("#reader-line");
+    const progress = document.querySelector(".reader .rounds");
+    if (line) line.textContent = SUTRA[state.sutraLine] ?? "";
+    if (progress) progress.textContent = `반야심경 ${state.sutraLine + 1} / ${SUTRA.length}`;
+  }
+}
+
+function singNote(ctx, freq, when, duration) {
+  const osc = ctx.createOscillator();
+  const breath = ctx.createOscillator();
+  const lfo = ctx.createOscillator();
+  const lfoGain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  breath.type = "triangle";
+  osc.frequency.value = freq;
+  breath.frequency.value = freq * 2;
+  lfo.frequency.value = 4.2;
+  lfoGain.gain.value = 3.5;
+  lfo.connect(lfoGain).connect(osc.frequency);
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(900, when);
+  filter.frequency.exponentialRampToValueAtTime(1400, when + Math.min(0.12, duration / 2));
+  gain.gain.setValueAtTime(0.0001, when);
+  gain.gain.exponentialRampToValueAtTime(0.16, when + 0.06);
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.12, duration - 0.04));
+  const breathGain = ctx.createGain();
+  breathGain.gain.value = 0.25;
+  osc.connect(filter);
+  breath.connect(breathGain).connect(filter);
+  filter.connect(gain).connect(ctx.destination);
+  osc.start(when);
+  breath.start(when);
+  lfo.start(when);
+  const end = when + duration;
+  osc.stop(end);
+  breath.stop(end);
+  lfo.stop(end);
+  chantNodes.push(osc, breath, lfo);
+}
+
+function bathHint() {
+  if (state.sparkling && state.dirt === 0) return "동자승이 환하게 웃습니다.";
+  if (!state.wet) return "마당에서 놀다 흙을 묻히고 왔습니다.";
+  if (state.dirt === 0) return "수건으로 물기를 닦아 주세요.";
+  if (!state.soapy) return "비누를 묻히면 더 잘 씻깁니다.";
+  return "살살 닦아 주세요.";
+}
+
+function pourWater() {
+  state.wet = true;
+  state.pouring = true;
+  state.sparkling = false;
+  playWater();
+  render();
+  setTimeout(() => {
+    state.pouring = false;
+    if (state.screen === "bath") render();
+  }, 700);
+}
+
+function addSoap() {
+  if (!state.wet) {
+    toast("먼저 따뜻한 물을 부어 주세요");
+    return;
+  }
+  state.soapy = true;
+  state.sparkling = false;
+  render();
+}
+
+function scrubNovice() {
+  if (!state.wet) {
+    toast("물이 있어야 닦을 수 있습니다");
+    return;
+  }
+  if (state.dirt === 0) {
+    toast("때는 이미 씻겼습니다");
+    return;
+  }
+  state.dirt = Math.max(0, state.dirt - (state.soapy ? 22 : 10));
+  state.sparkling = false;
+  playWater(0.16);
+  if (state.dirt === 0) toast("때가 말끔합니다. 수건을 건네 주세요");
+  render();
+}
+
+function towelNovice() {
+  if (state.dirt > 0) {
+    toast("아직 흙이 남아 있습니다");
+    return;
+  }
+  if (state.sparkling) return;
+  state.wet = false;
+  state.soapy = false;
+  state.sparkling = true;
+  addPractice({ baths: 1 });
+  playBell(0.28);
+  persist();
+  toast("동자승이 깨끗해졌습니다");
+  render();
+}
+
+function bathAgain() {
+  state.dirt = 68;
+  state.wet = false;
+  state.soapy = false;
+  state.pouring = false;
+  state.sparkling = false;
+  render();
+}
+
+function noviceSvg() {
+  const dirt = (state.dirt / 100).toFixed(2);
+  return `
+    <svg class="novice" viewBox="0 0 280 240" aria-hidden="true">
+      <path class="stream" d="M214 18c6 28 2 52-8 78" fill="none" stroke="#f3e6cf" stroke-width="3" stroke-linecap="round"/>
+      <path d="M78 168c18-36 106-36 124 0v28c-20 18-104 18-124 0z" fill="#1c1611" stroke="#f3e6cf" stroke-width="1.4"/>
+      <path d="M118 150c8 16 36 16 44 0" fill="none" stroke="#e7c98a" stroke-width="1.2"/>
+      <ellipse cx="140" cy="176" rx="18" ry="7" fill="none" stroke="#e7c98a"/>
+      <circle cx="140" cy="108" r="30" fill="#1c1611" stroke="#f3e6cf" stroke-width="1.5"/>
+      <path d="M112 108c2 10 4 14 8 14M168 108c-2 10-4 14-8 14" fill="none" stroke="#e7c98a" stroke-width="1.2"/>
+      <path d="M124 104h10M146 104h10" stroke="#e7c98a" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M130 120c5 5 15 5 20 0" fill="none" stroke="#e7c98a" stroke-width="1.3" stroke-linecap="round"/>
+      <ellipse class="dirt" cx="116" cy="118" rx="8" ry="5" opacity="${dirt}"/>
+      <ellipse class="dirt" cx="96" cy="176" rx="12" ry="6" opacity="${dirt}"/>
+      <ellipse class="dirt" cx="186" cy="170" rx="11" ry="5" opacity="${dirt}"/>
+      <ellipse cx="140" cy="198" rx="100" ry="24" fill="#e7c98a" fill-opacity="${state.wet ? "0.18" : "0.05"}" stroke="#e7c98a" stroke-width="1.5"/>
+      <path d="M48 196c12 30 172 30 184 0" fill="none" stroke="#a68445" stroke-width="1.4"/>
+      <circle class="bubble" cx="188" cy="146" r="6" fill="none" stroke="#f3e6cf"/>
+      <circle class="bubble" cx="204" cy="160" r="4" fill="none" stroke="#f3e6cf"/>
+      <circle class="bubble" cx="78" cy="154" r="5" fill="none" stroke="#f3e6cf"/>
+      <path class="spark" d="M70 78l4 9 4-9-4-9zM206 64l3 7 3-7-3-7z" fill="#e7c98a"/>
+    </svg>
+  `;
 }
 
 function toggleMidBell() {
@@ -464,7 +801,10 @@ function toggleMidBell() {
 
 function toggleGuide() {
   state.guide = !state.guide;
-  if (!state.guide) stopReading();
+  if (!state.guide) {
+    stopReading();
+    if (state.chantSong === "sutra") stopChant();
+  }
   render();
 }
 
@@ -512,6 +852,7 @@ function setTempo(ms) {
   stopTempo();
   if (ms > 0) {
     stopReading();
+    if (state.chantSong === "sutra") stopChant();
     state.tempo = ms;
     tempoTimer = setInterval(() => tapBead(), ms);
   }
@@ -682,7 +1023,7 @@ function todayKey(date = new Date()) {
 }
 
 function emptyLog() {
-  return { beads: 0, bows: 0, sit: 0, reads: 0 };
+  return { beads: 0, bows: 0, sit: 0, reads: 0, baths: 0 };
 }
 
 function dayLog(key = todayKey()) {
@@ -699,13 +1040,14 @@ function addPractice(partial) {
       bows: current.bows + (partial.bows ?? 0),
       sit: current.sit + (partial.sit ?? 0),
       reads: current.reads + (partial.reads ?? 0),
+      baths: current.baths + (partial.baths ?? 0),
     },
   };
 }
 
 function practiced(log) {
   if (!log) return false;
-  return log.beads + log.bows + log.sit + (log.reads ?? 0) > 0;
+  return log.beads + log.bows + log.sit + (log.reads ?? 0) + (log.baths ?? 0) > 0;
 }
 
 function streakCount() {
@@ -801,6 +1143,29 @@ function playMoktak(volume = 0.7) {
   noiseGain.gain.value = volume * 0.35;
   noise.connect(band).connect(noiseGain).connect(ctx.destination);
   noise.start(now);
+}
+
+function playWater(volume = 0.28) {
+  if (!state.sound) return;
+  const ctx = context();
+  const now = ctx.currentTime;
+  const frames = Math.floor(ctx.sampleRate * 0.35);
+  const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i += 1) {
+    const fade = 1 - i / data.length;
+    data[i] = (Math.random() * 2 - 1) * fade * fade;
+  }
+  const source = ctx.createBufferSource();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  source.buffer = buffer;
+  filter.type = "bandpass";
+  filter.frequency.value = 1400;
+  filter.Q.value = 0.6;
+  gain.gain.value = volume;
+  source.connect(filter).connect(gain).connect(ctx.destination);
+  source.start(now);
 }
 
 function playBell(volume = 0.45) {

@@ -259,6 +259,7 @@ h1 {
 
 .chip.is-on,
 .minute.is-on,
+.ghost.is-on,
 .dock button.is-active {
   color: var(--ink);
   background: var(--gold);
@@ -517,7 +518,7 @@ h1 {
   transform: translateX(-50%);
   width: min(480px, 100%);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 4px;
   padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
   background: linear-gradient(transparent, #120e0b 18px);
@@ -532,8 +533,8 @@ h1 {
   border-radius: 14px;
   padding: 8px 0;
   cursor: pointer;
-  letter-spacing: 0.02em;
-  font-size: 13px;
+  letter-spacing: 0;
+  font-size: 12px;
 }
 
 .dock button.is-active {
@@ -661,6 +662,12 @@ h1 {
 .liturgy li {
   display: grid;
   gap: 2px;
+  padding: 4px 8px;
+  border-radius: 12px;
+}
+
+.liturgy li.is-singing {
+  background: rgba(231, 201, 138, 0.12);
 }
 
 .liturgy b {
@@ -684,6 +691,69 @@ h1 {
   color: var(--gold);
   letter-spacing: 0.22em;
   font-size: 13px;
+}
+
+.bath-scene {
+  display: block;
+  width: min(300px, 100%);
+  margin: 8px auto 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.novice {
+  width: 100%;
+  height: auto;
+}
+
+.dirt {
+  fill: #6b5344;
+}
+
+.stream,
+.bubble,
+.spark {
+  opacity: 0;
+}
+
+.bath-scene.is-pouring .stream {
+  opacity: 0.8;
+  animation: pour 0.7s ease;
+}
+
+.bath-scene.is-soapy .bubble {
+  opacity: 0.9;
+  animation: float 2.4s ease-in-out infinite;
+}
+
+.bath-scene.is-clean .spark {
+  opacity: 1;
+  animation: twinkle 1.4s ease-in-out infinite;
+}
+
+@keyframes pour {
+  from {
+    transform: translateY(-12px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(8px);
+    opacity: 0.2;
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes twinkle {
+  50% {
+    opacity: 0.25;
+  }
 }
 
 .toast {
