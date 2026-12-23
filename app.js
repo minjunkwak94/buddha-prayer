@@ -3,10 +3,11 @@ const BEADS = 108;
 const SHOWN_BEADS = 18;
 
 const MANTRAS = [
-  { id: "amitabha", label: "아미타불", line: "나무아미타불" },
-  { id: "avalokitesvara", label: "관세음보살", line: "나무관세음보살" },
-  { id: "ksitigarbha", label: "지장보살", line: "나무지장보살" },
-  { id: "sakyamuni", label: "석가모니불", line: "나무석가모니불" },
+  { id: "amitabha", label: "아미타불", line: "나무아미타불", call: "나무 서방정토 극락교주 대자대비 아미타불" },
+  { id: "avalokitesvara", label: "관세음보살", line: "나무관세음보살", call: "나무 보문시현 원력홍심 대자대비 구고구난 관세음보살" },
+  { id: "ksitigarbha", label: "지장보살", line: "나무지장보살", call: "나무 남방화주 유명교주 대원본존 지장보살" },
+  { id: "sakyamuni", label: "석가모니불", line: "나무석가모니불", call: "나무 영산불멸 학수쌍존 시아본사 석가모니불" },
+  { id: "bhaisajya", label: "약사여래", line: "나무약사여래", call: "나무 동방유리광 세계의 대의왕 약사여래" },
 ];
 
 const PRESETS = ["가족의 건강과 평안", "마음의 고요", "업장 소멸", "모든 생명의 안녕"];
@@ -75,6 +76,117 @@ const SUTRA = [
   "아제아제 바라아제 바라승아제 모지 사바하",
 ];
 
+const PURE_MOUTH = "수리수리 마하수리 수수리 사바하";
+
+const OPENING_VERSE = [
+  "무상심심미묘법 백천만겁난조우",
+  "아금문견득수지 원해여래진실의",
+];
+
+const DHARANI = [
+  "나모라 다나다라 야야 나막알약 바로기제 새바라야",
+  "모지사다바야 마하사다바야 마하가로 니가야",
+  "옴 살바 바예수 다라나 가라야 다사명 나막 가리다바 이맘알야",
+  "바로기제 새바라 다바 니라간타 나막하리나야 마발다",
+  "이사미 살발타 사다남 수반아예염 살바보다남 바바말아",
+  "미수다감 다냐타 옴 아로계 아로가 마지로가 지가란제",
+  "혜혜하례 마하모지 사다바 사마라 사마라 하리나야",
+  "구로구로 갈마 사다야 사다야 도로도로 미연제 마하미연제",
+  "다라다라 다린나례 새바라 자라자라 마라 미마라 아마라",
+  "몰제 예혜혜 로계 새바라 라아 미사미 나사야 나베 사미사미",
+  "나사야 모하자라 미사미 나사야 호로호로 마라호로 하례",
+  "바나마 나바 사라사라 시리시리 소로소로 못자못자 모다야 모다야",
+  "매다리야 니라간타 가마사 날사남 바라 하라나야",
+  "마낙 사바하 싯다야 사바하 마하싯다야 사바하",
+  "싯다유예 새바라야 사바하 니라간타야 사바하",
+  "바라하 목카싱하 목카야 사바하 바나마 하따야 사바하",
+  "자가라 욕다야 사바하 상카섭나네 모다나야 사바하 마하라",
+  "구타다라야 사바하 바마사간타 니사시체다",
+  "가릿나 이나야 사바하 먀가라 잘마 이바 사나야 사바하",
+];
+
+const DHARANI_CLOSE = "나모라 다나다라 야야 나막알야 바로기제 새바라야 사바하";
+
+const REPENTANCE = [
+  "아석소조제악업 개유무시탐진치",
+  "종신구의지소생 일체아금개참회",
+];
+
+const TEN_EVILS = [
+  "살생중죄금일참회",
+  "투도중죄금일참회",
+  "사음중죄금일참회",
+  "망어중죄금일참회",
+  "기어중죄금일참회",
+  "양설중죄금일참회",
+  "악구중죄금일참회",
+  "탐애중죄금일참회",
+  "진애중죄금일참회",
+  "치암중죄금일참회",
+];
+
+const DEDICATION = [
+  "원이차공덕 보급어일체",
+  "아등여중생 개공성불도",
+];
+
+const PRECEPTS = [
+  ["life", "살생하지 않겠습니다"],
+  ["steal", "주지 않는 것을 가지지 않겠습니다"],
+  ["conduct", "삿된 음행을 하지 않겠습니다"],
+  ["speech", "거짓말을 하지 않겠습니다"],
+  ["intoxicant", "술과 정신을 흐리는 것을 멀리하겠습니다"],
+];
+
+const FASTING = [
+  ["seat", "높고 넓은 자리를 쓰지 않겠습니다"],
+  ["adorn", "노래와 춤, 치장을 멀리하겠습니다"],
+  ["noon", "정오가 지난 뒤에는 음식을 들지 않겠습니다"],
+];
+
+const MONTHLY_FASTS = {
+  1: "초하루 · 정광재일",
+  8: "약사재일",
+  14: "현겁천불재일",
+  15: "보름 · 아미타재일",
+  18: "지장재일",
+  23: "대세지보살재일",
+  24: "관음재일",
+  28: "비로자나불재일",
+  29: "약왕보살재일",
+  30: "석가모니불재일",
+};
+
+const YEARLY_FASTS = {
+  "2-8": "출가재일",
+  "2-15": "열반재일",
+  "4-8": "부처님오신날",
+  "7-15": "백중 · 우란분재",
+  "12-8": "성도재일",
+};
+
+const DAY_MANTRA = {
+  8: "bhaisajya",
+  15: "amitabha",
+  18: "ksitigarbha",
+  24: "avalokitesvara",
+};
+
+const RITE_STEPS = [
+  { id: "offer", title: "공양", hint: "향과 등, 꽃과 차를 올립니다." },
+  { id: "bow-in", title: "삼배", hint: "부처님께 세 번 절합니다.", bows: 3 },
+  { id: "pure", title: "정구업진언", hint: "입을 맑히는 진언을 세 번 외웁니다." },
+  { id: "refuge", title: "삼귀의", hint: "부처님과 가르침과 스님들께 귀의합니다." },
+  { id: "open", title: "개경게", hint: "경전을 펴며 부처님의 뜻을 받듭니다." },
+  { id: "sutra", title: "반야심경", hint: "반야심경을 독송합니다." },
+  { id: "darani", title: "신묘장구대다라니", hint: "관세음보살의 대비주를 독송합니다." },
+  { id: "repent", title: "참회", hint: "지은 허물을 뉘우칩니다." },
+  { id: "jeonggeun", title: "정근", hint: "오늘의 염불을 스물한 번 올립니다.", beads: 21 },
+  { id: "vows", title: "사홍서원", hint: "네 가지 큰 서원을 세웁니다." },
+  { id: "dedicate", title: "회향", hint: "닦은 공덕을 모든 존재에게 돌립니다." },
+  { id: "bow-out", title: "회향 삼배", hint: "예불을 마치며 세 번 절합니다.", bows: 3 },
+];
+
 const TITLES = {
   sanctuary: "법당",
   chant: "염불",
@@ -82,6 +194,7 @@ const TITLES = {
   sit: "참선",
   practice: "정진",
   bath: "목욕",
+  rite: "예불",
 };
 
 const view = document.querySelector("#view");
@@ -93,7 +206,7 @@ const dockButtons = [...document.querySelectorAll("[data-nav]")];
 const saved = loadSaved();
 const state = {
   screen: "sanctuary",
-  offerings: { incense: false, candle: false, flower: false, ...saved.offerings },
+  offerings: { incense: false, candle: false, flower: false, tea: false, ...saved.offerings },
   mantraId: saved.mantraId ?? "amitabha",
   count: saved.count ?? 0,
   rounds: saved.rounds ?? 0,
@@ -120,6 +233,13 @@ const state = {
   sparkling: false,
   chantSong: null,
   chantLine: -1,
+  riteStep: 0,
+  riteBows: 0,
+  riteBeads: 0,
+  ritePure: 0,
+  daraniOpen: false,
+  daraniLine: 0,
+  precepts: saved.preceptDate === todayKey() ? (saved.precepts ?? {}) : {},
 };
 
 let sitTimer = null;
@@ -162,7 +282,8 @@ function show(screen) {
 function render() {
   title.textContent = TITLES[state.screen];
   dockButtons.forEach((button) => {
-    button.classList.toggle("is-active", button.dataset.nav === state.screen);
+    const home = state.screen === "rite" ? "sanctuary" : state.screen;
+    button.classList.toggle("is-active", button.dataset.nav === home);
   });
   const offeringCount = Object.values(state.offerings).filter(Boolean).length;
   glow.classList.toggle("is-bright", offeringCount > 0 || state.sitting);
@@ -173,20 +294,28 @@ const views = {
   sanctuary() {
     const verse = VERSES[dayIndex() % VERSES.length];
     return `
+      ${calendarCard()}
       <section class="altar">
         ${buddhaSvg()}
         <div class="offerings">
           ${offeringButton("incense", "향", `<div class="incense"><div class="smoke"></div></div>`, "향을 사릅니다")}
           ${offeringButton("candle", "등", `<div class="candle"><div class="flame"></div></div>`, "등을 밝힙니다")}
           ${offeringButton("flower", "꽃", `<div class="flower"><div class="lotus-mini">❀</div></div>`, "꽃을 올립니다")}
+          ${offeringButton("tea", "차", `<div class="tea"><div class="steam"></div></div>`, "차를 올립니다")}
         </div>
       </section>
+      <div class="actions">
+        <button type="button" class="solid" data-action="start-rite">${dayLog().rites ? "예불 다시 드리기" : "예불 드리기"}</button>
+      </div>
       <article class="verse">
         <p>${verse.text}</p>
         <span>${verse.source}</span>
       </article>
       ${todayLine()}
     `;
+  },
+  rite() {
+    return riteView();
   },
   chant() {
     const mantra = currentMantra();
@@ -214,6 +343,7 @@ const views = {
             </span>
           </button>
         </div>
+        <p class="call-line">${mantra.call}</p>
         <p class="mantra-line">${mantra.line}</p>
         <p class="rounds">염주 ${state.rounds} 바퀴</p>
         <div class="mantras">
@@ -232,6 +362,10 @@ const views = {
           <button type="button" class="ghost" data-action="sing" data-song="sutra">${state.chantSong === "sutra" ? "멈추기" : "반야심경 노래"}</button>
         </div>
         ${reader()}
+        <div class="actions">
+          <button type="button" class="ghost" data-action="darani">${state.daraniOpen ? "다라니 접기" : "신묘장구대다라니"}</button>
+        </div>
+        ${daraniReader()}
       </section>
     `;
   },
@@ -314,6 +448,10 @@ const views = {
         <p class="rounds">절 ${state.bowRounds} 바퀴${log.bows ? ` · 오늘 ${log.bows}배` : ""}</p>
         ${liturgyBlock("refuge", "삼귀의", REFUGE)}
         ${liturgyBlock("vows", "사홍서원", GREAT_VOWS)}
+        ${verseBlock("참회게", REPENTANCE)}
+        ${verseBlock("십악참회", TEN_EVILS)}
+        ${verseBlock("회향게", DEDICATION)}
+        ${preceptBlock()}
         <div class="actions">
           <button type="button" class="ghost" data-action="sound">${state.sound ? "소리 켜짐" : "소리 꺼짐"}</button>
           <button type="button" class="ghost" data-action="reset-bows">절 처음부터</button>
@@ -387,6 +525,18 @@ function runAction(action, target) {
     towel: () => towelNovice(),
     "bath-again": () => bathAgain(),
     sing: () => playChant(target.dataset.song),
+    "start-rite": () => startRite(),
+    "rite-next": () => moveRite(1),
+    "rite-prev": () => moveRite(-1),
+    "rite-bow": () => tapRiteBow(),
+    "rite-pure": () => tapRitePure(),
+    "rite-bead": () => tapRiteBead(),
+    "rite-offer": () => toggleOffering(target.dataset.offer),
+    "leave-rite": () => show("sanctuary"),
+    darani: () => toggleDarani(),
+    "darani-prev": () => moveDarani(-1),
+    "darani-next": () => moveDarani(1),
+    precept: () => togglePrecept(target.dataset.precept),
   };
   commands[action]?.();
 }
@@ -414,9 +564,11 @@ function todayLine() {
     log.bows ? `절 ${log.bows}` : "",
     log.sit ? `참선 ${formatSpan(log.sit)}` : "",
     log.reads ? `독경 ${log.reads}` : "",
+    log.darani ? `다라니 ${log.darani}` : "",
+    log.rites ? `예불 ${log.rites}` : "",
     log.baths ? `목욕 ${log.baths}` : "",
   ].filter(Boolean);
-  if (!parts.length) return `<p class="hint">오늘의 정진은 염불, 절, 참선, 독경에서 쌓입니다.</p>`;
+  if (!parts.length) return `<p class="hint">오늘의 정진은 예불, 염불, 절, 참선, 독경에서 쌓입니다.</p>`;
   return `<p class="hint">오늘 ${parts.join(" · ")}</p>`;
 }
 
@@ -427,8 +579,154 @@ function todayStats() {
     ["절", String(log.bows)],
     ["참선", formatSpan(log.sit)],
     ["독경", String(log.reads)],
+    ["예불", String(log.rites)],
+    ["다라니", String(log.darani)],
   ];
   return `<div class="today">${cells.map(([label, value]) => `<span>${label}<strong>${value}</strong></span>`).join("")}</div>`;
+}
+
+function calendarCard() {
+  const lunar = lunarDate();
+  const marks = observances(lunar);
+  const mantra = currentMantraById(suggestedMantraId(lunar));
+  const leap = lunar.leap ? "윤" : "";
+  return `
+    <article class="calendar">
+      <p class="lunar">음력 ${leap}${lunar.month}월 ${lunar.day}일</p>
+      <p class="observance">${marks.length ? marks.join(" · ") : "평일 정진"}</p>
+      <p class="hint">${marks.length ? "오늘은 몸과 마음을 맑히고 계를 살피는 날입니다." : "매일의 예불과 염불이 곧 수행입니다."}</p>
+      <p class="hint">오늘의 정근 · ${mantra.call}</p>
+    </article>
+  `;
+}
+
+function verseBlock(title, lines) {
+  return `
+    <p class="section-label">${title}</p>
+    <div class="sutra rite-text">
+      ${lines.map((line) => `<p>${line}</p>`).join("")}
+    </div>
+  `;
+}
+
+function preceptBlock() {
+  const lunar = lunarDate();
+  const fasting = observances(lunar).length > 0;
+  const rows = fasting ? [...PRECEPTS, ...FASTING] : PRECEPTS;
+  return `
+    <p class="section-label">${fasting ? "재일 팔관재" : "오계"}</p>
+    <p class="hint">${fasting ? "재일에는 오계에 세 가지를 더해 하루를 맑게 지냅니다." : "하루를 시작하며 지킬 계를 마음에 새깁니다."}</p>
+    <ul class="precepts">
+      ${rows
+        .map(
+          ([id, line]) => `
+            <li>
+              <button type="button" class="precept${state.precepts[id] ? " is-on" : ""}" data-action="precept" data-precept="${id}" aria-pressed="${Boolean(state.precepts[id])}">
+                ${line}
+              </button>
+            </li>`,
+        )
+        .join("")}
+    </ul>
+  `;
+}
+
+function riteView() {
+  const step = RITE_STEPS[state.riteStep];
+  return `
+    <section class="panel">
+      <p class="rounds">예불 ${state.riteStep + 1} / ${RITE_STEPS.length}</p>
+      <p class="section-label">${step.title}</p>
+      <p class="hint">${step.hint}</p>
+      ${riteBody(step)}
+      <div class="actions">
+        <button type="button" class="ghost" data-action="rite-prev"${state.riteStep === 0 ? " disabled" : ""}>이전</button>
+        <button type="button" class="solid" data-action="rite-next">${state.riteStep === RITE_STEPS.length - 1 ? "회향하고 마치기" : "다음"}</button>
+      </div>
+      <div class="actions">
+        <button type="button" class="ghost" data-action="leave-rite">법당으로</button>
+      </div>
+    </section>
+  `;
+}
+
+function riteBody(step) {
+  if (step.id === "offer") {
+    return `
+      <div class="offerings rite-offerings">
+        ${offeringButton("incense", "향", `<div class="incense"><div class="smoke"></div></div>`, "향을 사릅니다")}
+        ${offeringButton("candle", "등", `<div class="candle"><div class="flame"></div></div>`, "등을 밝힙니다")}
+        ${offeringButton("flower", "꽃", `<div class="flower"><div class="lotus-mini">❀</div></div>`, "꽃을 올립니다")}
+        ${offeringButton("tea", "차", `<div class="tea"><div class="steam"></div></div>`, "차를 올립니다")}
+      </div>
+    `;
+  }
+  if (step.bows) {
+    return `
+      <button type="button" class="bow-ring${state.justBowed ? " is-bowing" : ""}" data-action="rite-bow" aria-label="절 한 배">
+        <strong>${state.riteBows}</strong>
+        <em>/ ${step.bows}</em>
+      </button>
+    `;
+  }
+  if (step.id === "pure") {
+    return `
+      <div class="sutra rite-text"><p>${PURE_MOUTH}</p></div>
+      <button type="button" class="bow-ring" data-action="rite-pure" aria-label="정구업진언 한 번">
+        <strong>${state.ritePure}</strong>
+        <em>/ 3</em>
+      </button>
+    `;
+  }
+  if (step.id === "refuge") return liturgyBlock("refuge", "삼귀의", REFUGE);
+  if (step.id === "open") return `<div class="sutra rite-text">${OPENING_VERSE.map((line) => `<p>${line}</p>`).join("")}</div>`;
+  if (step.id === "sutra") return `<div class="sutra rite-text">${SUTRA.map((line) => `<p>${line}</p>`).join("")}</div>`;
+  if (step.id === "darani") {
+    return `
+      <div class="sutra rite-text">
+        ${DHARANI.map((line) => `<p>${line}</p>`).join("")}
+        <p>『${DHARANI_CLOSE}』 세 번</p>
+      </div>
+    `;
+  }
+  if (step.id === "repent") {
+    return `
+      <div class="sutra rite-text">
+        ${REPENTANCE.map((line) => `<p>${line}</p>`).join("")}
+        ${TEN_EVILS.map((line) => `<p>${line}</p>`).join("")}
+      </div>
+    `;
+  }
+  if (step.id === "jeonggeun") {
+    const mantra = currentMantraById(suggestedMantraId());
+    return `
+      <p class="call-line">${mantra.call}</p>
+      <p class="mantra-line">${mantra.line}</p>
+      <button type="button" class="bow-ring" data-action="rite-bead" aria-label="${mantra.line} 한 번">
+        <strong>${state.riteBeads}</strong>
+        <em>/ ${step.beads}</em>
+      </button>
+    `;
+  }
+  if (step.id === "vows") return liturgyBlock("vows", "사홍서원", GREAT_VOWS);
+  if (step.id === "dedicate") return `<div class="sutra rite-text">${DEDICATION.map((line) => `<p>${line}</p>`).join("")}</div>`;
+  return "";
+}
+
+function daraniReader() {
+  if (!state.daraniOpen) return "";
+  const atEnd = state.daraniLine >= DHARANI.length;
+  const line = atEnd ? `『${DHARANI_CLOSE}』 세 번` : DHARANI[state.daraniLine];
+  return `
+    <article class="reader">
+      <p class="rounds">신묘장구대다라니 ${Math.min(state.daraniLine + 1, DHARANI.length + 1)} / ${DHARANI.length + 1}</p>
+      <p class="reader-line">${line}</p>
+      <div class="actions">
+        <button type="button" class="ghost" data-action="darani-prev">이전</button>
+        <button type="button" class="ghost" data-action="darani-next">${atEnd ? "마치기" : "다음"}</button>
+      </div>
+    </article>
+  `;
 }
 
 function offeringButton(id, label, art, hint) {
@@ -471,6 +769,135 @@ function toggleOffering(id) {
   if (state.offerings[id] && id !== "flower") playBell(0.25);
   persist();
   render();
+}
+
+function startRite() {
+  stopTempo();
+  stopReading();
+  stopChant();
+  state.riteStep = 0;
+  state.riteBows = 0;
+  state.riteBeads = 0;
+  state.ritePure = 0;
+  state.screen = "rite";
+  playBell(0.28);
+  render();
+}
+
+function moveRite(step) {
+  const next = state.riteStep + step;
+  if (next >= RITE_STEPS.length) {
+    finishRite();
+    return;
+  }
+  state.riteStep = Math.max(0, next);
+  state.riteBows = 0;
+  state.riteBeads = 0;
+  state.ritePure = 0;
+  if (step > 0) playMoktak(0.28);
+  render();
+}
+
+function finishRite() {
+  addPractice({ rites: 1, reads: 1, darani: 1 });
+  playBell();
+  persist();
+  toast("예불을 회향합니다");
+  state.screen = "sanctuary";
+  render();
+}
+
+function tapRiteBow() {
+  const goal = RITE_STEPS[state.riteStep].bows ?? 3;
+  if (state.riteBows >= goal) return;
+  playMoktak(0.4);
+  navigator.vibrate?.(18);
+  state.riteBows += 1;
+  state.justBowed = true;
+  addPractice({ bows: 1 });
+  persist();
+  render();
+  state.justBowed = false;
+}
+
+function tapRitePure() {
+  if (state.ritePure >= 3) return;
+  playMoktak(0.32);
+  state.ritePure += 1;
+  persist();
+  render();
+}
+
+function tapRiteBead() {
+  const goal = RITE_STEPS[state.riteStep].beads ?? 21;
+  if (state.riteBeads >= goal) return;
+  playMoktak(0.5);
+  navigator.vibrate?.(12);
+  state.riteBeads += 1;
+  addPractice({ beads: 1 });
+  persist();
+  render();
+}
+
+function toggleDarani() {
+  state.daraniOpen = !state.daraniOpen;
+  if (state.daraniOpen) state.daraniLine = 0;
+  render();
+}
+
+function moveDarani(step) {
+  const next = state.daraniLine + step;
+  if (next > DHARANI.length) {
+    state.daraniLine = 0;
+    state.daraniOpen = false;
+    addPractice({ darani: 1, reads: 1 });
+    playBell(0.3);
+    persist();
+    toast("다라니를 회향합니다");
+    render();
+    return;
+  }
+  state.daraniLine = Math.max(0, next);
+  if (step > 0) playMoktak(0.28);
+  render();
+}
+
+function togglePrecept(id) {
+  state.precepts = { ...state.precepts, [id]: !state.precepts[id] };
+  persist();
+  render();
+}
+
+function lunarDate(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-u-ca-chinese", {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(date);
+  const monthRaw = parts.find((part) => part.type === "month")?.value ?? "1";
+  return {
+    year: Number(parts.find((part) => part.type === "relatedYear")?.value ?? parts.find((part) => part.type === "year")?.value),
+    month: Number.parseInt(monthRaw, 10),
+    day: Number(parts.find((part) => part.type === "day")?.value),
+    leap: /bis|leap/i.test(monthRaw),
+  };
+}
+
+function observances(lunar = lunarDate()) {
+  const marks = [];
+  if (MONTHLY_FASTS[lunar.day]) marks.push(MONTHLY_FASTS[lunar.day]);
+  const yearly = YEARLY_FASTS[`${lunar.month}-${lunar.day}`];
+  if (yearly && !lunar.leap) marks.push(yearly);
+  return marks;
+}
+
+function suggestedMantraId(lunar = lunarDate()) {
+  if (!lunar.leap && ["2-8", "2-15", "4-8", "12-8"].includes(`${lunar.month}-${lunar.day}`)) return "sakyamuni";
+  return DAY_MANTRA[lunar.day] ?? state.mantraId;
+}
+
+function currentMantraById(id) {
+  return MANTRAS.find((item) => item.id === id) ?? MANTRAS[0];
 }
 
 function selectMantra(id) {
@@ -620,7 +1047,7 @@ function playChant(songId) {
         persist();
         toast("독경을 마쳤습니다");
       }
-      if (state.screen === "practice" || state.screen === "chant") render();
+      if (state.screen === "practice" || state.screen === "chant" || state.screen === "rite") render();
     }, Math.max(0, (at - ctx.currentTime) * 1000)),
   );
   render();
@@ -967,7 +1394,7 @@ function paintSit() {
 }
 
 function currentMantra() {
-  return MANTRAS.find((item) => item.id === state.mantraId) ?? MANTRAS[0];
+  return currentMantraById(state.mantraId);
 }
 
 function greetingFor(date) {
@@ -1023,7 +1450,7 @@ function todayKey(date = new Date()) {
 }
 
 function emptyLog() {
-  return { beads: 0, bows: 0, sit: 0, reads: 0, baths: 0 };
+  return { beads: 0, bows: 0, sit: 0, reads: 0, baths: 0, rites: 0, darani: 0 };
 }
 
 function dayLog(key = todayKey()) {
@@ -1041,13 +1468,15 @@ function addPractice(partial) {
       sit: current.sit + (partial.sit ?? 0),
       reads: current.reads + (partial.reads ?? 0),
       baths: current.baths + (partial.baths ?? 0),
+      rites: current.rites + (partial.rites ?? 0),
+      darani: current.darani + (partial.darani ?? 0),
     },
   };
 }
 
 function practiced(log) {
   if (!log) return false;
-  return log.beads + log.bows + log.sit + (log.reads ?? 0) + (log.baths ?? 0) > 0;
+  return log.beads + log.bows + log.sit + (log.reads ?? 0) + (log.baths ?? 0) + (log.rites ?? 0) + (log.darani ?? 0) > 0;
 }
 
 function streakCount() {
@@ -1086,12 +1515,26 @@ function formatSpan(seconds) {
 }
 
 function persist() {
-  const { offerings, mantraId, count, rounds, vows, minutes, bows, bowRounds, sound, midBell } = state;
+  const { offerings, mantraId, count, rounds, vows, minutes, bows, bowRounds, sound, midBell, precepts } = state;
   const days = pruneDays(state.days);
   state.days = days;
   localStorage.setItem(
     STORAGE_KEY,
-    JSON.stringify({ offerings, mantraId, count, rounds, vows, minutes, bows, bowRounds, days, sound, midBell }),
+    JSON.stringify({
+      offerings,
+      mantraId,
+      count,
+      rounds,
+      vows,
+      minutes,
+      bows,
+      bowRounds,
+      days,
+      sound,
+      midBell,
+      precepts,
+      preceptDate: todayKey(),
+    }),
   );
 }
 

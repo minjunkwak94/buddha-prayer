@@ -109,7 +109,7 @@ h1 {
 
 .offerings {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 10px;
   width: 100%;
   margin-top: 12px;
@@ -196,6 +196,44 @@ h1 {
 @keyframes flicker {
   50% {
     transform: scaleY(1.08) translateY(-1px);
+  }
+}
+
+.tea {
+  height: 42px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.tea::after {
+  content: "";
+  width: 22px;
+  height: 16px;
+  border: 1.5px solid rgba(243, 230, 207, 0.7);
+  border-radius: 0 0 10px 10px;
+  box-shadow: 8px 2px 0 -5px rgba(243, 230, 207, 0.7);
+}
+
+.steam {
+  position: absolute;
+  top: 2px;
+  width: 8px;
+  height: 16px;
+  border-radius: 8px;
+  background: linear-gradient(transparent, rgba(243, 230, 207, 0.45));
+  opacity: 0.35;
+}
+
+.offer.is-on .steam {
+  opacity: 1;
+  animation: rise 2.4s ease-in-out infinite;
+}
+
+@keyframes rise {
+  50% {
+    transform: translateY(-4px);
+    opacity: 0.7;
   }
 }
 
@@ -549,7 +587,7 @@ h1 {
 
 .today {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-top: 14px;
 }
@@ -754,6 +792,75 @@ h1 {
   50% {
     opacity: 0.25;
   }
+}
+
+.calendar {
+  margin: 0 0 16px;
+  padding: 14px 16px 8px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  text-align: center;
+}
+
+.lunar {
+  margin: 0;
+  color: var(--gold);
+  letter-spacing: 0.18em;
+}
+
+.observance {
+  margin: 8px 0 0;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+}
+
+.call-line {
+  margin: 10px 0 0;
+  text-align: center;
+  color: var(--gold);
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+  font-size: 14px;
+}
+
+.rite-text {
+  max-height: 280px;
+}
+
+.rite-offerings {
+  margin-top: 16px;
+}
+
+.precepts {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.precept {
+  width: 100%;
+  appearance: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--paper);
+  border-radius: 14px;
+  padding: 12px 14px;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.6;
+}
+
+.precept.is-on {
+  border-color: var(--gold);
+  background: rgba(231, 201, 138, 0.12);
+  color: var(--gold);
+}
+
+.ghost:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .toast {
