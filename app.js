@@ -268,6 +268,13 @@ view.addEventListener("input", (event) => {
   if (event.target.id === "vow-draft") state.draft = event.target.value;
 });
 
+view.addEventListener("change", (event) => {
+  if (event.target.matches(".backup-file") && event.target.files?.[0]) {
+    restoreBackup(event.target.files[0]);
+    event.target.value = "";
+  }
+});
+
 function show(screen) {
   if (screen !== "chant") {
     stopTempo();
@@ -456,6 +463,14 @@ const views = {
           <button type="button" class="ghost" data-action="sound">${state.sound ? "소리 켜짐" : "소리 꺼짐"}</button>
           <button type="button" class="ghost" data-action="reset-bows">절 처음부터</button>
         </div>
+        <p class="section-label">신행 기록 보관</p>
+        <p class="hint">염불·절·참선 기록과 축원문을 이 기기에 보관합니다. 파일로 백업해 두면 기기를 바꿔도 이어갈 수 있습니다.</p>
+        <div class="actions backup-actions">
+          <button type="button" class="ghost" data-action="backup-export">기록 백업</button>
+          <label class="ghost backup-label">백업 불러오기
+            <input class="backup-file" type="file" accept="application/json,.json" aria-label="신행 기록 백업 파일 선택" />
+          </label>
+        </div>
       </section>
     `;
   },
@@ -519,6 +534,7 @@ function runAction(action, target) {
     bow: () => tapBow(),
     "reset-bows": () => resetBows(),
     sound: () => toggleSound(),
+    "backup-export": () => exportBackup(),
     pour: () => pourWater(),
     soap: () => addSoap(),
     scrub: () => scrubNovice(),
@@ -1536,6 +1552,86 @@ function persist() {
       preceptDate: todayKey(),
     }),
   );
+}
+
+function exportBackup() {
+  const backup = {
+    format: "buddha-prayer-backup",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: {
+      days: pruneDays(state.days),
+      vows: state.vows,
+      count: state.count,
+      rounds: state.rounds,
+      bows: state.bows,
+      bowRounds: state.bowRounds,
+    },
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `불교_신행기록_${todayKey()}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast("신행 기록을 백업했습니다");
+}
+
+async function restoreBackup(file) {
+  try {
+    const backup = JSON.parse(await file.text());
+    if (backup?.format !== "buddha-prayer-backup" || backup?.version !== 1 || !backup.data || typeof backup.data !== "object") {
+      throw new Error("이 앱의 신행 백업 파일이 아닙니다");
+    }
+
+    const importedDays = Object.fromEntries(
+      Object.entries(backup.data.days ?? {})
+        .filter(([key, log]) => /^\\d{4}-\\d{2}-\\d{2}$/.test(key) && log && typeof log === "object")
+        .map(([key, log]) => [
+          key,
+          Object.fromEntries(
+            ["beads", "bows", "sit", "reads", "baths", "rites", "darani"].map((name) => [
+              name,
+              Math.max(0, Number.isFinite(Number(log[name])) ? Math.floor(Number(log[name])) : 0),
+            ]),
+          ),
+        ]),
+    );
+    const mergedDays = { ...state.days };
+    for (const [key, incoming] of Object.entries(importedDays)) {
+      const current = { ...emptyLog(), ...mergedDays[key] };
+      mergedDays[key] = Object.fromEntries(
+        Object.keys(emptyLog()).map((name) => [name, Math.max(current[name], incoming[name])]),
+      );
+    }
+
+    const importedVows = Array.isArray(backup.data.vows)
+      ? backup.data.vows
+          .filter((vow) => vow && typeof vow.text === "string" && vow.text.trim())
+          .map((vow) => ({
+            id: typeof vow.id === "string" ? vow.id : createId(),
+            text: vow.text.trim().slice(0, 280),
+            createdAt: Number.isFinite(Date.parse(vow.createdAt)) ? vow.createdAt : new Date().toISOString(),
+          }))
+      : [];
+    const vowsById = new Map([...state.vows, ...importedVows].map((vow) => [vow.id, vow]));
+    state.days = pruneDays(mergedDays);
+    state.vows = [...vowsById.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 30);
+    state.count = Math.max(state.count, safeCounter(backup.data.count));
+    state.rounds = Math.max(state.rounds, safeCounter(backup.data.rounds));
+    state.bows = Math.max(state.bows, safeCounter(backup.data.bows));
+    state.bowRounds = Math.max(state.bowRounds, safeCounter(backup.data.bowRounds));
+    persist();
+    render();
+    toast("백업 기록을 기존 기록에 합쳤습니다");
+  } catch (error) {
+    toast(error instanceof Error ? error.message : "백업 파일을 읽지 못했습니다");
+  }
+}
+
+function safeCounter(value) {
+  return Math.max(0, Number.isFinite(Number(value)) ? Math.floor(Number(value)) : 0);
 }
 
 function toast(message) {
