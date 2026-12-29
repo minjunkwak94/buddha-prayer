@@ -968,3 +968,17 @@ h1 {
 .chat-form .field {
   min-height: 86px;
 }
+
+.chat-status {
+  margin: 8px 2px 0;
+  color: var(--ash);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.chat-form button:disabled,
+.chat-prompts button:disabled,
+.chat-form .field:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}

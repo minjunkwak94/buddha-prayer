@@ -1,3 +1,4 @@
+const CHAT_API_URL = window.BUDDHA_CHAT_API_URL ?? "";
 const STORAGE_KEY = "buddha-prayer-v1";
 const BEADS = 108;
 const SHOWN_BEADS = 18;
@@ -242,6 +243,8 @@ const state = {
   daraniLine: 0,
   precepts: saved.preceptDate === todayKey() ? (saved.precepts ?? {}) : {},
   chatMessages: [],
+  chatPending: false,
+  chatRequestId: 0,
 };
 
 let sitTimer = null;
@@ -492,20 +495,21 @@ const views = {
       : `<article class="chat-message is-guide"><span>성찰 도우미</span><p>지금 마음에 걸리는 일을 편하게 적어 주세요. 불교의 가르침을 하나의 관점으로 함께 살펴보겠습니다.</p></article>`;
     return `
       <section class="panel chat-panel">
-        <div class="chat-note">이 대화는 부처님의 실제 응답이나 경전 원문이 아닙니다. 불교 가르침을 바탕으로 성찰을 돕는 안내이며, 대화 내용은 전송되거나 저장되지 않습니다.</div>
-        <div class="chat-log" role="log" aria-live="polite" aria-label="대화 내용">${messages}</div>
+        <div class="chat-note">이 대화는 부처님의 실제 응답이 아닌 AI 성찰 도우미입니다. 불교 종파와 가르침에는 여러 해석이 있을 수 있습니다.</div>
+        <p class="chat-status">${CHAT_API_URL ? "AI 연결됨 · 질문은 AI 제공업체로 전송됩니다. 이 사이트는 대화를 저장하지 않습니다." : "AI 서버 연결 전입니다. 연결 후 자유로운 대화가 가능합니다."}</p>
+        <div class="chat-log" role="log" aria-live="polite" aria-label="대화 내용">${messages}${state.chatPending ? `<article class="chat-message is-guide"><span>성찰 도우미</span><p>생각을 정리하고 있습니다…</p></article>` : ""}</div>
         <p class="section-label">어떤 마음을 살펴볼까요</p>
         <div class="chat-prompts">
-          <button type="button" class="chip" data-action="chat-prompt" data-text="요즘 마음이 불안하고 복잡해요.">불안한 마음</button>
-          <button type="button" class="chip" data-action="chat-prompt" data-text="누군가에게 화가 나서 마음이 힘들어요.">화와 관계</button>
-          <button type="button" class="chip" data-action="chat-prompt" data-text="후회되는 일을 어떻게 받아들여야 할까요?">후회와 참회</button>
-          <button type="button" class="chip" data-action="chat-prompt" data-text="어떤 선택을 해야 할지 모르겠어요.">선택의 고민</button>
+          <button type="button" class="chip" data-action="chat-prompt" data-text="요즘 마음이 불안하고 복잡해요." ${state.chatPending ? "disabled" : ""}>불안한 마음</button>
+          <button type="button" class="chip" data-action="chat-prompt" data-text="누군가에게 화가 나서 마음이 힘들어요." ${state.chatPending ? "disabled" : ""}>화와 관계</button>
+          <button type="button" class="chip" data-action="chat-prompt" data-text="후회되는 일을 어떻게 받아들여야 할까요?" ${state.chatPending ? "disabled" : ""}>후회와 참회</button>
+          <button type="button" class="chip" data-action="chat-prompt" data-text="어떤 선택을 해야 할지 모르겠어요." ${state.chatPending ? "disabled" : ""}>선택의 고민</button>
         </div>
         <form id="chat-form" class="chat-form">
-          <textarea id="chat-input" class="field" maxlength="1000" aria-label="마음에 걸리는 일을 적어 주세요" placeholder="마음에 걸리는 일을 적어 주세요"></textarea>
+          <textarea id="chat-input" class="field" maxlength="1000" aria-label="마음에 걸리는 일을 적어 주세요" placeholder="마음에 걸리는 일을 적어 주세요" ${state.chatPending ? "disabled" : ""}></textarea>
           <div class="actions">
-            <button type="submit" class="solid">마음 나누기</button>
-            <button type="button" class="ghost" data-action="chat-clear">대화 비우기</button>
+            <button type="submit" class="solid" ${state.chatPending ? "disabled" : ""}>${state.chatPending ? "응답 기다리는 중" : "마음 나누기"}</button>
+            <button type="button" class="ghost" data-action="chat-clear" ${state.chatPending ? "disabled" : ""}>대화 비우기</button>
           </div>
         </form>
       </section>
@@ -1593,18 +1597,56 @@ function persist() {
   );
 }
 
-function sendChat(prompt) {
+async function sendChat(prompt) {
+  if (state.chatPending) return;
   const input = view.querySelector("#chat-input");
   const text = String(prompt ?? input?.value ?? "").trim();
   if (!text) return;
   state.chatMessages.push({ role: "user", text: text.slice(0, 1000) });
-  state.chatMessages.push({ role: "guide", text: reflectOn(text) });
+
+  if (!CHAT_API_URL) {
+    state.chatMessages.push({ role: "guide", text: reflectOn(text) });
+    render();
+    const log = view.querySelector(".chat-log");
+    if (log) log.scrollTop = log.scrollHeight;
+    return;
+  }
+
+  state.chatPending = true;
+  const requestId = ++state.chatRequestId;
   render();
   const log = view.querySelector(".chat-log");
   if (log) log.scrollTop = log.scrollHeight;
+  try {
+    const response = await fetch(CHAT_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: state.chatMessages.slice(-12).map((message) => ({
+          role: message.role === "guide" ? "assistant" : "user",
+          content: message.text,
+        })),
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "응답을 가져오지 못했습니다.");
+    if (requestId !== state.chatRequestId) return;
+    state.chatMessages.push({ role: "guide", text: String(result.reply ?? "").slice(0, 5000) || "답변이 비어 있습니다. 다시 질문해 주세요." });
+  } catch {
+    if (requestId === state.chatRequestId) state.chatMessages.push({ role: "guide", text: "AI 연결에 실패했습니다. 잠시 뒤 다시 시도해 주세요." });
+  } finally {
+    if (requestId === state.chatRequestId) {
+      state.chatPending = false;
+      render();
+      const currentLog = view.querySelector(".chat-log");
+      if (currentLog) currentLog.scrollTop = currentLog.scrollHeight;
+    }
+  }
 }
 
 function clearChat() {
+  state.chatRequestId += 1;
+  state.chatPending = false;
   state.chatMessages = [];
   render();
 }
