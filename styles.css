@@ -875,3 +875,17 @@ h1 {
   letter-spacing: 0.08em;
   z-index: 3;
 }
+
+.backup-label {
+  position: relative;
+  overflow: hidden;
+}
+
+.backup-file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
