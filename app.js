@@ -194,6 +194,7 @@ const TITLES = {
   sit: "참선",
   practice: "정진",
   bath: "목욕",
+  chat: "대화",
   rite: "예불",
 };
 
@@ -240,6 +241,7 @@ const state = {
   daraniOpen: false,
   daraniLine: 0,
   precepts: saved.preceptDate === todayKey() ? (saved.precepts ?? {}) : {},
+  chatMessages: [],
 };
 
 let sitTimer = null;
@@ -273,6 +275,12 @@ view.addEventListener("change", (event) => {
     restoreBackup(event.target.files[0]);
     event.target.value = "";
   }
+});
+
+view.addEventListener("submit", (event) => {
+  if (!event.target.matches("#chat-form")) return;
+  event.preventDefault();
+  sendChat();
 });
 
 function show(screen) {
@@ -474,6 +482,35 @@ const views = {
       </section>
     `;
   },
+  chat() {
+    const messages = state.chatMessages.length
+      ? state.chatMessages
+          .map(
+            (message) => `<article class="chat-message ${message.role === "user" ? "is-user" : "is-guide"}"><span>${message.role === "user" ? "나" : "성찰 도우미"}</span><p>${escapeHtml(message.text)}</p></article>`,
+          )
+          .join("")
+      : `<article class="chat-message is-guide"><span>성찰 도우미</span><p>지금 마음에 걸리는 일을 편하게 적어 주세요. 불교의 가르침을 하나의 관점으로 함께 살펴보겠습니다.</p></article>`;
+    return `
+      <section class="panel chat-panel">
+        <div class="chat-note">이 대화는 부처님의 실제 응답이나 경전 원문이 아닙니다. 불교 가르침을 바탕으로 성찰을 돕는 안내이며, 대화 내용은 전송되거나 저장되지 않습니다.</div>
+        <div class="chat-log" role="log" aria-live="polite" aria-label="대화 내용">${messages}</div>
+        <p class="section-label">어떤 마음을 살펴볼까요</p>
+        <div class="chat-prompts">
+          <button type="button" class="chip" data-action="chat-prompt" data-text="요즘 마음이 불안하고 복잡해요.">불안한 마음</button>
+          <button type="button" class="chip" data-action="chat-prompt" data-text="누군가에게 화가 나서 마음이 힘들어요.">화와 관계</button>
+          <button type="button" class="chip" data-action="chat-prompt" data-text="후회되는 일을 어떻게 받아들여야 할까요?">후회와 참회</button>
+          <button type="button" class="chip" data-action="chat-prompt" data-text="어떤 선택을 해야 할지 모르겠어요.">선택의 고민</button>
+        </div>
+        <form id="chat-form" class="chat-form">
+          <textarea id="chat-input" class="field" maxlength="1000" aria-label="마음에 걸리는 일을 적어 주세요" placeholder="마음에 걸리는 일을 적어 주세요"></textarea>
+          <div class="actions">
+            <button type="submit" class="solid">마음 나누기</button>
+            <button type="button" class="ghost" data-action="chat-clear">대화 비우기</button>
+          </div>
+        </form>
+      </section>
+    `;
+  },
   bath() {
     const sceneClass = [
       "bath-scene",
@@ -535,6 +572,8 @@ function runAction(action, target) {
     "reset-bows": () => resetBows(),
     sound: () => toggleSound(),
     "backup-export": () => exportBackup(),
+    "chat-prompt": () => sendChat(target.dataset.text),
+    "chat-clear": () => clearChat(),
     pour: () => pourWater(),
     soap: () => addSoap(),
     scrub: () => scrubNovice(),
@@ -1552,6 +1591,44 @@ function persist() {
       preceptDate: todayKey(),
     }),
   );
+}
+
+function sendChat(prompt) {
+  const input = view.querySelector("#chat-input");
+  const text = String(prompt ?? input?.value ?? "").trim();
+  if (!text) return;
+  state.chatMessages.push({ role: "user", text: text.slice(0, 1000) });
+  state.chatMessages.push({ role: "guide", text: reflectOn(text) });
+  render();
+  const log = view.querySelector(".chat-log");
+  if (log) log.scrollTop = log.scrollHeight;
+}
+
+function clearChat() {
+  state.chatMessages = [];
+  render();
+}
+
+function reflectOn(text) {
+  if (/(죽|상실|그리워|떠나보|장례)/.test(text)) {
+    return "소중한 이를 잃은 마음 앞에서는 서둘러 뜻을 찾지 않아도 됩니다. 불교의 무상은 슬픔을 없애라는 말이 아니라, 지금의 슬픔도 있는 그대로 살피라는 가르침으로 받아들일 수 있습니다. 오늘은 그 사람에게 전하고 싶은 마음을 한 문장 적거나, 믿을 만한 사람과 함께 있어도 좋겠습니다. 어떤 점이 가장 그리우신가요?";
+  }
+  if (/(불안|걱정|두렵|초조|잠이 안)/.test(text)) {
+    return "불안한 마음을 밀어내려 하기보다, 먼저 '지금 걱정이 일어났구나' 하고 알아차려 보세요. 호흡이 들어오고 나가는 것을 몇 번 살핀 뒤, 지금 확인할 수 있는 사실과 아직 오지 않은 상상을 나누어 보는 것도 도움이 됩니다. 당장 할 수 있는 작은 한 걸음은 무엇일까요?";
+  }
+  if (/(화가|분노|미워|원망|다툼)/.test(text)) {
+    return "화가 난 마음도 살펴볼 만한 마음입니다. 바로 말하거나 행동하기 전에 잠시 멈추고, 내 안의 어떤 바람이나 상처가 건드려졌는지 살펴보세요. 자비는 잘못을 모른 척하는 것이 아니라, 해를 줄이는 방식으로 경계를 세우는 일도 포함합니다. 지금 필요한 것은 거리 두기일까요, 차분한 대화일까요?";
+  }
+  if (/(후회|잘못|죄책|참회|미안)/.test(text)) {
+    return "후회를 알아차리는 일은 이미 돌아봄의 시작입니다. 자신을 벌주는 데 머무르기보다, 누구에게 어떤 영향이 있었는지 살피고 가능한 사과나 바로잡음을 실천해 보세요. 다음에는 무엇을 다르게 할지 작게 정하는 것도 정진이 될 수 있습니다. 지금 할 수 있는 회복의 한 걸음은 무엇인가요?";
+  }
+  if (/(선택|결정|어떻게 해야|고민|갈림길)/.test(text)) {
+    return "답을 급히 정하기 전에 선택마다 따르는 조건과 영향을 차분히 살펴보세요. 불교의 연기 관점은 일이 혼자 생기지 않고 여러 조건에 기대어 일어난다고 봅니다. 나와 주변 사람에게 해를 줄이는 방향, 지금 지킬 수 있는 원칙을 기준으로 두 선택을 적어 보면 어떨까요?";
+  }
+  if (/(수행|정진|염불|참선|계율|불교|부처님|경전)/.test(text)) {
+    return "수행은 특별한 순간에만 있는 일이 아니라, 마음과 행동을 꾸준히 살피는 데서 시작할 수 있습니다. 염불·참선·독경 가운데 지금 생활에 무리 없이 이어갈 한 가지를 정하고, 자비와 해치지 않음을 일상에서 실천해 보세요. 어떤 수행을 더 알아보고 싶으신가요?";
+  }
+  return "말씀해 주신 마음을 조금 더 천천히 살펴볼게요. 불교의 가르침을 빌리면, 경험을 있는 그대로 알아차리고 그 마음이 나와 다른 사람에게 어떤 영향을 주는지 보는 것이 출발점이 될 수 있습니다. 지금 가장 힘든 부분이나 바라는 점을 한 가지 더 들려주실래요?";
 }
 
 function exportBackup() {
